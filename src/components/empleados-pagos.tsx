@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Trash2, Check, FileText, Link2, Printer, Pencil } from "lucide-react";
@@ -215,6 +215,33 @@ async function marcarFacturaAbonada(facturaId: string, fecha: string, forma: str
   if (error) toast.error("La factura se asoció pero no se pudo marcar como abonada: " + error.message);
 }
 
+/** Imputa un pago a la factura por su importe (sin pasar el saldo), para que varios pagos la completen. */
+export async function imputarPagoAFactura(facturaId: string, fecha: string, monto: number, forma: string | null, contraparte: string | null) {
+  const { data: fac } = await supabase.from("fema_facturas_compra").select("total").eq("id", facturaId).maybeSingle();
+  if (!fac) return;
+  const { data: movs } = await supabase
+    .from("fema_movimientos_pago").select("monto,estado,direccion").eq("factura_compra_id", facturaId);
+  const cubierto = (movs ?? [])
+    .filter((m) => ["pagado", "cedido"].includes(m.estado) || (m.estado === "en_cartera" && m.direccion === "pago"))
+    .reduce((a, m) => a + Number(m.monto ?? 0), 0);
+  const aplicar = Math.round(Math.min(monto, Number(fac.total ?? 0) - cubierto) * 100) / 100;
+  if (aplicar <= 0.01) return;
+  const { error } = await supabase.rpc("fema_registrar_pago", {
+    _borrar: [], _ceder: [], _updates: [],
+    _inserts: [{
+      instrumento: INSTRUMENTO[forma ?? ""] ?? "transferencia",
+      direccion: "pago", tipo_movimiento: "pago_proveedor",
+      fecha_emision: fecha, vencimiento: fecha,
+      contraparte, monto: aplicar, estado: "pagado",
+      observaciones: "Pago a empleado (asociado desde cuenta corriente)",
+      factura_compra_id: facturaId,
+    }],
+  });
+  if (error) throw new Error("No se pudo imputar el pago a la factura: " + error.message);
+}
+
+export const ADELANTO_CONCEPTO = "Adelanto de sueldo";
+
 function detectarTramo(desde: string | null, hasta: string | null) {
   if (!desde || !hasta) return "mes";
   if (desde.slice(8) === "16") return "q2";
@@ -281,6 +308,17 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
   const cuotaSugerida = prestamosEmp.length
     ? Math.min(prestamosEmp[0].saldo, Number(prestamosEmp[0].p.valor_cuota || prestamosEmp[0].saldo))
     : 0;
+
+  const adelantosPend = prestamosEmp.filter((x) => x.p.concepto === ADELANTO_CONCEPTO).reduce((a, x) => a + x.saldo, 0);
+  const autoDesc = useRef("");
+  useEffect(() => {
+    if (pago) return;
+    const k = `${v.empleado_id}|${v.tipo}|${adelantosPend}`;
+    if (autoDesc.current === k) return;
+    autoDesc.current = k;
+    if (v.tipo === "sueldo" && adelantosPend > 0.01) setV((s) => ({ ...s, descontar: String(Math.round(adelantosPend * 100) / 100) }));
+    else if (v.tipo !== "sueldo") setV((s) => ({ ...s, descontar: "" }));
+  }, [pago, v.empleado_id, v.tipo, adelantosPend]);
 
   const emp = (empleados ?? []).find((e) => e.id === v.empleado_id);
   const facturasEmp = useMemo(
@@ -349,6 +387,19 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
     const error = res.error;
     if (error) return toast.error(error.message);
     const pagoId = res.data?.id ?? pago?.id ?? null;
+
+    // Un adelanto queda como deuda a compensar en el próximo sueldo.
+    if (!pago && v.tipo === "adelanto") {
+      const { error: eAd } = await supabase.from("fema_empleado_prestamos").insert({
+        user_id: user!.id, empleado_id: v.empleado_id, fecha: v.fecha,
+        concepto: ADELANTO_CONCEPTO, detalle: v.detalle || null, monto,
+        cuotas: 1, valor_cuota: monto, estado: "pendiente", descontable: true,
+        observaciones: pagoId ? `Pago ${pagoId}` : null,
+        anio: d.getFullYear(), mes: d.getMonth() + 1,
+      });
+      if (eAd) toast.error("El adelanto se guardó pero no quedó para descontar: " + eAd.message);
+      invalidarPrestamos(qc);
+    }
 
     // Descuento de cuota de préstamo: se imputa a las deudas más antiguas.
     let restante = Number(v.descontar || 0);
@@ -618,8 +669,16 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
           {deudaTotal > 0.01 && (
             <div className="rounded-md border p-3 space-y-2">
               <p className="text-sm">
-                Este empleado debe <b>{formatPesos(deudaTotal)}</b> a la empresa.
+                Este empleado debe <b>{formatPesos(deudaTotal)}</b> a la empresa
+                {adelantosPend > 0.01 ? <> ({formatPesos(adelantosPend)} en adelantos de sueldo)</> : null}.
               </p>
+              {v.tipo === "sueldo" && Number(v.monto || 0) > 0 && (
+                <div className="rounded bg-muted p-2 text-sm space-y-0.5">
+                  <div className="flex justify-between"><span>Haberes del período</span><span>{formatPesos(Number(v.monto || 0))}</span></div>
+                  <div className="flex justify-between"><span>Descuentos (adelantos / deudas)</span><span>−{formatPesos(Number(v.descontar || 0))}</span></div>
+                  <div className="flex justify-between font-semibold"><span>Neto a pagar</span><span>{formatPesos(netoUI)}</span></div>
+                </div>
+              )}
               <div className="flex items-end gap-2">
                 <div className="space-y-1.5 flex-1">
                   <Label>Descontar de este pago ($)</Label>

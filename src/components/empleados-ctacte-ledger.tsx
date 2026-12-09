@@ -7,6 +7,7 @@ import { Printer, Wallet, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NuevoPagoDialog } from "@/components/empleados-pagos";
 import { NuevoPrestamoDialog, CobroPrestamoDialog, type Prestamo } from "@/components/empleados-prestamos";
+import { FacturasEmpleadoPanel } from "@/components/empleados-ctacte-facturas";
 import { LiquidarHectareasDialog } from "@/components/empleados-hectareas";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPesos, formatFecha } from "@/lib/format";
@@ -152,6 +153,7 @@ export function CuentaCorrienteLedger({ onIrLiquidador }: { onIrLiquidador?: () 
               ))}
             </div>
           )}
+          <FacturasEmpleadoPanel empId={empId} empNombre={emp?.nombre ?? null} />
           <div className="rounded-md border border-dashed p-3 text-sm print:hidden">
             <div className="font-medium">Control gerencial (no se imprime)</div>
             <div>Compras de la empresa imputadas: <b>{formatPesos(comprasEmpresa)}</b> · Haberes pagados: <b>{formatPesos(haberes)}</b> · Ratio: <b>{ratio.toFixed(1)}%</b></div>
