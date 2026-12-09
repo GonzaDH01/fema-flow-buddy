@@ -223,7 +223,7 @@ function detectarTramo(desde: string | null, hasta: string | null) {
 }
 
 // ============ NUEVO / EDITAR PAGO ============
-export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar pago" }: { pago?: PagoEmpleado; onClose?: () => void; empleadoId?: string; label?: string } = {}) {
+export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar pago", tipoInicial = "sueldo" }: { pago?: PagoEmpleado; onClose?: () => void; empleadoId?: string; label?: string; tipoInicial?: string } = {}) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [openState, setOpenState] = useState(false);
@@ -239,7 +239,7 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
     monto: String(pago.monto ?? ""), detalle: pago.tareas ?? "", forma_pago: pago.forma_pago ?? "Transferencia",
     factura_id: pago.factura_compra_id ?? "none", descontar: "",
   } : {
-    empleado_id: empleadoId ?? "", tipo: "sueldo", fecha: hoyIso,
+    empleado_id: empleadoId ?? "", tipo: tipoInicial, fecha: hoyIso,
     mes: String(hoy.getMonth() + 1), anio: String(hoy.getFullYear()), tramo: "mes",
     monto: "", detalle: "", forma_pago: "Transferencia",
     factura_id: "none", descontar: "",

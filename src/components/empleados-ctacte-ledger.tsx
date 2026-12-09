@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
-import { Printer, ArrowLeft, Wallet, Search } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { Printer, Wallet, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NuevoPagoDialog } from "@/components/empleados-pagos";
 import { NuevoPrestamoDialog, CobroPrestamoDialog, type Prestamo } from "@/components/empleados-prestamos";
@@ -81,15 +82,20 @@ export function CuentaCorrienteLedger({ onIrLiquidador }: { onIrLiquidador?: () 
     invalidarPrestamos(qc);
   };
 
-  if (!empId) return <ResumenCtaCte empleados={empleados as any[]} prestamos={prestamos} movs={movs} onElegir={setEmpId} />;
+  const resumen = <ResumenCtaCte empleados={empleados as any[]} prestamos={prestamos} movs={movs} onElegir={setEmpId} />;
+  if (!empId) return resumen;
 
   return (
-    <Card>
+    <>
+    {resumen}
+    <Dialog open={!!empId} onOpenChange={(o) => { if (!o) setEmpId(""); }}>
+    <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto p-0">
+    <DialogTitle className="sr-only">Cuenta corriente de {emp?.nombre}</DialogTitle>
+    <Card className="border-0 shadow-none">
       <CardHeader className="space-y-3 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" onClick={() => setEmpId("")}><ArrowLeft className="mr-1 h-4 w-4" />Volver</Button>
-            <CardTitle>Cuenta corriente de {emp?.nombre}</CardTitle>
+                        <CardTitle>Cuenta corriente de {emp?.nombre}</CardTitle>
           </div>
           <Select value={empId} onValueChange={setEmpId}>
             <SelectTrigger className="w-64"><SelectValue placeholder="Elegir empleado" /></SelectTrigger>
@@ -100,7 +106,8 @@ export function CuentaCorrienteLedger({ onIrLiquidador }: { onIrLiquidador?: () 
         </div>
         <div className="flex flex-wrap gap-2">
           <NuevoPagoDialog key={`pago-${empId}`} empleadoId={empId} label="Pago" />
-          <NuevoPrestamoDialog key={`cargo-${empId}`} empleadoId={empId} label="Compra o cargo" />
+          <NuevoPagoDialog key={`adel-${empId}`} empleadoId={empId} label="Adelanto" tipoInicial="adelanto" />
+          <NuevoPrestamoDialog key={`cargo-${empId}`} empleadoId={empId} label="Compra o descuento" />
           <Button size="sm" variant="outline" disabled={abiertas.length === 0}
             onClick={() => { const d = abiertas[0]; if (d) setDevolver({ p: d, resta: d.resta }); }}>
             <Wallet className="mr-1 h-4 w-4" />Devolución
@@ -171,6 +178,9 @@ export function CuentaCorrienteLedger({ onIrLiquidador }: { onIrLiquidador?: () 
         </CardContent>
       )}
     </Card>
+    </DialogContent>
+    </Dialog>
+    </>
   );
 }
 

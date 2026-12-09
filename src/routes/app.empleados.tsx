@@ -25,7 +25,6 @@ import { LiquidadorTab } from "@/components/empleados-liquidador";
 import { PrestamosEmpleadoTab } from "@/components/empleados-prestamos";
 import { CuentaCorrienteLedger } from "@/components/empleados-ctacte-ledger";
 import { ParteDiarioTab } from "@/components/empleados-parte-diario";
-import { CashflowPersonalTab } from "@/components/empleados-cashflow";
 import {
   FichaEmpleadoDialog,
   FotoEmpleado,
@@ -77,24 +76,21 @@ function Page() {
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
           <TabsTrigger value="ctacte">Cuentas corrientes</TabsTrigger>
-          <TabsTrigger value="parte">Parte diario</TabsTrigger>
-          <TabsTrigger value="liquidar">Liquidador</TabsTrigger>
+          <TabsTrigger value="liquidar">Asistencia y liquidación</TabsTrigger>
           <TabsTrigger value="pagos">Movimientos</TabsTrigger>
-          <TabsTrigger value="cashflow">Cash flow</TabsTrigger>
           <TabsTrigger value="personal">Personal</TabsTrigger>
           <TabsTrigger value="carnets">Carnets</TabsTrigger>
           <TabsTrigger value="reporte">Campaña y Reporte</TabsTrigger>
           <TabsTrigger value="historico">Histórico / Facturas</TabsTrigger>
         </TabsList>
         <TabsContent value="pagos"><PagosEmpleadoTab /></TabsContent>
-        <TabsContent value="parte"><ParteDiarioTab /></TabsContent>
         <TabsContent value="liquidar" className="space-y-4">
+          <ParteDiarioTab />
           <LiquidadorTab />
           <SemanasTrabajadasTab />
           <HorasTab />
         </TabsContent>
         <TabsContent value="ctacte" className="space-y-4"><CuentaCorrienteLedger onIrLiquidador={() => setTab("liquidar")} /><PrestamosEmpleadoTab /></TabsContent>
-        <TabsContent value="cashflow"><CashflowPersonalTab /></TabsContent>
         <TabsContent value="personal"><PersonalTab /></TabsContent>
         <TabsContent value="carnets"><CarnetsVencimientosTab /></TabsContent>
         <TabsContent value="reporte" className="space-y-4">
