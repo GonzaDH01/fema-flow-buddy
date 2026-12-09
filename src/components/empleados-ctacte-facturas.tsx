@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { imputarPagoAFactura } from "@/components/empleados-pagos";
 
-type Fac = { id: string; fecha: string; numero: string | null; total: number; estado: string | null };
+type Fac = { id: string; fecha: string; numero: string | null; total: number; estado: string | null; propia?: boolean; parecida?: boolean; observaciones?: string | null };
 type Pago = { id: string; fecha: string; monto: number; tipo_pago: string; factura_compra_id: string | null; forma_pago: string | null; estado: string | null };
 
 /** Facturas ARCA del empleado: cuánto cubren los pagos asociados y qué pagos faltan respaldar. */
@@ -22,11 +22,17 @@ export function FacturasEmpleadoPanel({ empId, empNombre }: { empId: string; emp
     queryKey: ["ctacte_facturas_emp", empId],
     queryFn: async () => {
       const { data, error } = await supabase.from("fema_facturas_compra")
-        .select("id,fecha,numero,total,estado")
-        .or(`empleado_id.eq.${empId},empleados_ids.cs.{${empId}}`)
+        .select("id,fecha,numero,total,estado,empleado_id,empleados_ids,observaciones")
+        .or(`empleado_id.eq.${empId},empleados_ids.cs.{${empId}},estado.eq.pendiente`)
         .order("fecha", { ascending: false });
       if (error) throw error;
-      return (data ?? []) as Fac[];
+      // Propias del empleado primero; luego las pendientes cuyo proveedor comparte apellido.
+      const apellido = (empNombre ?? "").trim().split(/\s+/).pop()?.toUpperCase() ?? "";
+      const propia = (f: any) => f.empleado_id === empId || (f.empleados_ids ?? []).includes(empId);
+      const parecida = (f: any) => apellido.length > 2 && String(f.observaciones ?? "").toUpperCase().includes(apellido);
+      return ((data ?? []) as any[])
+        .map((f) => ({ ...f, propia: propia(f), parecida: parecida(f) }))
+        .sort((a, b) => Number(b.propia) - Number(a.propia) || Number(b.parecida) - Number(a.parecida)) as Fac[];
     },
   });
   const { data: pagos = [] } = useQuery({
@@ -40,10 +46,23 @@ export function FacturasEmpleadoPanel({ empId, empNombre }: { empId: string; emp
     },
   });
 
+  const { data: cubiertos = {} } = useQuery({
+    queryKey: ["ctacte_facturas_cubierto", facturas.filter((f) => !f.propia).map((f) => f.id).join(",")],
+    enabled: facturas.length > 0,
+    queryFn: async () => {
+      const ids = facturas.map((f) => f.id);
+      const { data } = await supabase.from("fema_movimientos_pago").select("factura_compra_id,monto,estado").in("factura_compra_id", ids);
+      const m: Record<string, number> = {};
+      for (const r of data ?? []) if (r.estado === "pagado" || r.estado === "cedido") m[r.factura_compra_id!] = (m[r.factura_compra_id!] ?? 0) + Number(r.monto ?? 0);
+      return m;
+    },
+  });
+
   const filas = useMemo(() => facturas.map((f) => {
-    const asociado = pagos.filter((p) => p.factura_compra_id === f.id).reduce((a, p) => a + Number(p.monto || 0), 0);
+    const propios = pagos.filter((p) => p.factura_compra_id === f.id).reduce((a, p) => a + Number(p.monto || 0), 0);
+    const asociado = f.propia ? propios : Number((cubiertos as Record<string, number>)[f.id] ?? 0);
     return { ...f, asociado, falta: Math.round((Number(f.total || 0) - asociado) * 100) / 100 };
-  }), [facturas, pagos]);
+  }), [facturas, pagos, cubiertos]);
   const sinFactura = pagos.filter((p) => !p.factura_compra_id && p.tipo_pago !== "alquiler");
   const elegidos = sinFactura.filter((p) => sel[p.id]);
   const sumaSel = elegidos.reduce((a, p) => a + Number(p.monto || 0), 0);
@@ -56,11 +75,12 @@ export function FacturasEmpleadoPanel({ empId, empNombre }: { empId: string; emp
       for (const p of [...elegidos].sort((a, b) => a.fecha.localeCompare(b.fecha))) {
         const { error } = await supabase.from("fema_pagos_empleado").update({ factura_compra_id: facElegida.id }).eq("id", p.id);
         if (error) throw error;
+        await descontarCuotasDesdeElFinal(facElegida.id, Number(p.monto || 0), p.fecha);
         await imputarPagoAFactura(facElegida.id, p.fecha, Number(p.monto || 0), p.forma_pago, empNombre);
       }
       toast.success(`${elegidos.length} pago(s) asociados a la factura ${facElegida.numero ?? ""}`);
       setSel({});
-      for (const k of ["ctacte_facturas_emp", "ctacte_pagos_emp", "fema_pagos_empleado", "facturas_compra_asociar", "fema_facturas_compra"]) qc.invalidateQueries({ queryKey: [k] });
+      for (const k of ["ctacte_facturas_cubierto", "ctacte_facturas_emp", "ctacte_pagos_emp", "fema_pagos_empleado", "facturas_compra_asociar", "fema_facturas_compra"]) qc.invalidateQueries({ queryKey: [k] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "No se pudo asociar");
     } finally {
@@ -71,11 +91,11 @@ export function FacturasEmpleadoPanel({ empId, empNombre }: { empId: string; emp
   return (
     <div className="rounded-md border p-3 space-y-3 print:hidden">
       <div className="font-medium text-sm">Facturas del empleado (ARCA)</div>
-      {filas.length === 0 ? (
+      {filas.filter((f) => f.propia).length === 0 ? (
         <p className="text-sm text-muted-foreground">No hay facturas cargadas para este empleado. Cargala en Compras con su CUIT y aparece acá.</p>
       ) : (
         <div className="space-y-1">
-          {filas.map((f) => (
+          {filas.filter((f) => f.propia).map((f) => (
             <div key={f.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 text-sm">
               <div className="min-w-0 truncate">
                 {formatFecha(f.fecha)} · Nº {f.numero ?? "s/n"} · total {formatPesos(Number(f.total))} · respaldado {formatPesos(f.asociado)}
@@ -103,7 +123,7 @@ export function FacturasEmpleadoPanel({ empId, empNombre }: { empId: string; emp
               <SelectTrigger className="w-72"><SelectValue placeholder="Elegir factura" /></SelectTrigger>
               <SelectContent>
                 {filas.filter((f) => f.falta > 0.01).map((f) => (
-                  <SelectItem key={f.id} value={f.id}>Nº {f.numero ?? "s/n"} · faltan {formatPesos(f.falta)}</SelectItem>
+                  <SelectItem key={f.id} value={f.id}>{String(f.observaciones ?? "").replace(/^OCR:\s*/, "").split(" - ")[0].slice(0, 30)} · Nº {f.numero ?? "s/n"} · faltan {formatPesos(f.falta)}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
@@ -122,4 +142,34 @@ export function FacturasEmpleadoPanel({ empId, empNombre }: { empId: string; emp
       )}
     </div>
   );
+}
+
+/**
+ * Si la factura tiene cuotas programadas (en cartera), descuenta el pago empezando por la última
+ * y nunca toca la cuota más próxima, para que siga recordándose su vencimiento.
+ */
+async function descontarCuotasDesdeElFinal(facturaId: string, monto: number, fecha: string) {
+  const { data, error } = await supabase.from("fema_movimientos_pago")
+    .select("id,monto,vencimiento,observaciones")
+    .eq("factura_compra_id", facturaId).eq("estado", "en_cartera").eq("direccion", "pago")
+    .order("vencimiento", { ascending: false });
+  if (error) throw error;
+  const cuotas = (data ?? []).slice(0, -1); // la más próxima queda pendiente
+  let resta = Math.round(monto * 100) / 100;
+  for (const c of cuotas) {
+    if (resta <= 0.01) break;
+    const m = Number(c.monto ?? 0);
+    if (resta >= m - 0.01) {
+      const { error: e } = await supabase.from("fema_movimientos_pago").delete().eq("id", c.id);
+      if (e) throw e;
+      resta = Math.round((resta - m) * 100) / 100;
+    } else {
+      const { error: e } = await supabase.from("fema_movimientos_pago").update({
+        monto: Math.round((m - resta) * 100) / 100,
+        observaciones: `${c.observaciones ?? ""} · reducida por pago a empleado del ${fecha}`.trim(),
+      }).eq("id", c.id);
+      if (e) throw e;
+      resta = 0;
+    }
+  }
 }
