@@ -100,7 +100,10 @@ function Page() {
   const actualizarDolar = async (silencioso = false) => {
     setCotizando(true);
     try {
-      const res = await fetch("/api/public/cotizacion-dolar");
+      const { data: ses } = await supabase.auth.getSession();
+      const res = await fetch("/api/public/cotizacion-dolar", {
+        headers: { Authorization: `Bearer ${ses.session?.access_token ?? ""}` },
+      });
       const j = (await res.json()) as { ok: boolean; oficial?: { venta: number | null }; blue?: { venta: number | null }; error?: string };
       if (!j.ok) throw new Error(j.error ?? "No se pudo obtener la cotización");
       localStorage.setItem("fema_dolar_ts", String(Date.now()));

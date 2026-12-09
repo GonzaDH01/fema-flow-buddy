@@ -1,3 +1,4 @@
+import { writePrintHTML } from "@/lib/fema-doc";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -821,8 +822,7 @@ async function printPresupuesto(id: string) {
   const html = renderPrintHTML(p as Presupuesto, items);
   const w = window.open("", "_blank", "width=900,height=1000");
   if (!w) { toast.error("Bloqueado por el navegador"); return; }
-  w.document.write(html);
-  w.document.close();
+  writePrintHTML(w, html);
   setTimeout(() => { w.focus(); w.print(); }, 250);
 }
 

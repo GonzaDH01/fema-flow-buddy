@@ -1,3 +1,4 @@
+import DOMPurifyLib from "dompurify";
 import logoUrl from "@/assets/fema-logo.jpg";
 import watermarkUrl from "@/assets/fema-watermark.jpg";
 
@@ -174,4 +175,15 @@ export function femaPdfOptions(filename: string, rootSelector: string, margin: n
     },
     jsPDF: { unit: "mm" as const, format: "a4" as const, orientation: "portrait" as const },
   };
+}
+/**
+ * Escribe HTML de impresión en una ventana nueva quitando scripts y
+ * atributos de eventos, para que textos cargados por usuarios no puedan
+ * ejecutar código en la sesión de quien imprime.
+ */
+export function writePrintHTML(w: Window, html: string) {
+  const clean = DOMPurifyLib.sanitize(html, { WHOLE_DOCUMENT: true, ADD_TAGS: ["style", "meta", "title"] }) as string;
+  w.document.open();
+  w.document.write("<!doctype html>" + clean);
+  w.document.close();
 }

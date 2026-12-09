@@ -1,3 +1,4 @@
+import { writePrintHTML } from "@/lib/fema-doc";
 import { createFileRoute } from "@tanstack/react-router";
 import { usePaginacion, Paginacion } from "@/components/paginacion";
 import { useState, useMemo, useEffect } from "react";
@@ -3159,8 +3160,7 @@ function ReciboDialog({ mov, allMovs, facturasVenta, facturasCompra, emisor, onC
 </body></html>`;
     const w = window.open("", "_blank", "width=900,height=1000");
     if (!w) { toast.error("Bloqueado por el navegador"); return; }
-    w.document.write(html);
-    w.document.close();
+    writePrintHTML(w, html);
     setTimeout(() => { w.focus(); w.print(); }, 300);
   };
 

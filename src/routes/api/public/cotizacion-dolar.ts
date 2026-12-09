@@ -47,8 +47,24 @@ async function desdeApi(tipo: "oficial" | "blue"): Promise<Cotiz> {
 export const Route = createFileRoute("/api/public/cotizacion-dolar")({
   server: {
     handlers: {
-      GET: async () => {
+      GET: async ({ request }) => {
         try {
+          const authHeader = request.headers.get("authorization");
+          const token = authHeader?.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : null;
+          if (!token) return Response.json({ ok: false, error: "No autenticado" }, { status: 401 });
+          const { createClient } = await import("@supabase/supabase-js");
+          const sbUser = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_PUBLISHABLE_KEY!, {
+            global: { headers: { Authorization: `Bearer ${token}` } },
+            auth: { persistSession: false, autoRefreshToken: false },
+          });
+          const { data: u } = await sbUser.auth.getUser();
+          if (!u?.user) return Response.json({ ok: false, error: "Sesión inválida" }, { status: 401 });
+          const [{ data: aprobado }, { data: admin }] = await Promise.all([
+            sbUser.rpc("is_approved", { _uid: u.user.id }),
+            sbUser.rpc("has_role", { _user_id: u.user.id, _role: "admin" }),
+          ]);
+          if (!aprobado && !admin) return Response.json({ ok: false, error: "No autorizado" }, { status: 403 });
+
           let oficial: Cotiz = { compra: null, venta: null };
           let blue: Cotiz = { compra: null, venta: null };
           try {
@@ -101,7 +117,8 @@ export const Route = createFileRoute("/api/public/cotizacion-dolar")({
             fecha: new Date().toISOString(),
           });
         } catch (e) {
-          return Response.json({ ok: false, error: (e as Error).message }, { status: 500 });
+          console.error("cotizacion-dolar", e);
+          return Response.json({ ok: false, error: "Error al actualizar la cotización" }, { status: 500 });
         }
       },
     },

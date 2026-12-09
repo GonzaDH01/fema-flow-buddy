@@ -1,3 +1,4 @@
+import { writePrintHTML } from "@/lib/fema-doc";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -98,8 +99,7 @@ function imprimirLiquidacion(l: Liquidacion) {
 </body></html>`;
   const w = window.open("", "_blank", "width=900,height=1000");
   if (!w) return toast.error("El navegador bloqueó la ventana de impresión");
-  w.document.write(html);
-  w.document.close();
+  writePrintHTML(w, html);
   setTimeout(() => { w.focus(); w.print(); }, 300);
 }
 

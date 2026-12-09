@@ -99,6 +99,13 @@
       "when": 1795808094802,
       "tag": "0013_empleados_parte_diario",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796848148249,
+      "tag": "0014_restringir_finanzas_por_modulo",
+      "breakpoints": true
     }
   ]
 }

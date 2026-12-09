@@ -1,3 +1,4 @@
+import { writePrintHTML } from "@/lib/fema-doc";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -172,8 +173,7 @@ ${femaClientHTML([
 </div></div></body></html>`;
     const w = window.open("", "_blank", "width=900,height=1000");
     if (!w) return toast.error("Permití las ventanas emergentes para imprimir");
-    w.document.write(html);
-    w.document.close();
+    writePrintHTML(w, html);
     setTimeout(() => { w.focus(); w.print(); }, 300);
   };
 
