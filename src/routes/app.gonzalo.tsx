@@ -42,7 +42,7 @@ const vacio = () => ({ id: "", fecha: new Date().toLocaleDateString("en-CA"), ti
 const BUCKET = "documentos-compras";
 const nombreArchivo = (p: string) => p.split("/").pop()!.replace(/^\d+-/, "");
 const abrirAdjunto = async (path: string) => {
-  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 120);
   if (error || !data?.signedUrl) return toast.error("No se pudo abrir el archivo");
   window.open(data.signedUrl, "_blank", "noopener");
 };

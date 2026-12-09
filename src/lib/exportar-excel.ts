@@ -95,7 +95,10 @@ function toCsv(rows: any[]): string {
     cols
       .map((c) => {
         const v = r[c];
-        const s = String(v ?? "").replace(/"/g, '""');
+        let s = String(v ?? "");
+        // Evita que Excel interprete el texto como fórmula.
+        if (typeof v === "string" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+        s = s.replace(/"/g, '""');
         return s.includes(",") || s.includes('"') || s.includes("\n") ? `"${s}"` : s;
       })
       .join(",")

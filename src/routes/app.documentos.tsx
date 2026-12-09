@@ -939,7 +939,7 @@ function Archivos({ docId }: { docId: string }) {
   }
 
   async function abrir(path: string) {
-    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 3600);
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 120);
     if (error || !data?.signedUrl) return toast.error("No se pudo abrir el archivo");
     window.open(data.signedUrl, "_blank", "noopener");
   }
