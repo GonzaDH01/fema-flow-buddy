@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest';
+import { colorSaldo, extractoEmpleado, type PagoSaldo } from './empleados-saldo';
+const emp = { id: 'zarate', frecuencia_pago: 'Por jornal', importe_periodo: 55000 };
+const jornadas = ['2026-12-10', '2026-12-11'].map(fecha => ({ empleado_id: emp.id, fecha, horas: 8, referencia: 'Semana 07/12/2026' }));
+const pago = (monto: number): PagoSaldo => ({ empleado_id: emp.id, fecha: '2026-12-12', monto, tipo_pago: 'pago', estado: 'pagado', periodo_desde: '2026-12-12', periodo_hasta: '2026-12-12' });
+describe('cuenta corriente confirmada', () => {
+  it('dos jornadas a 55000 generan 110000 de haber', () => {
+    expect(extractoEmpleado(emp, [], jornadas, [], []).at(-1)?.saldo).toBe(110000);
+  });
+  it('un pago parcial de 50000 deja 60000 a favor del empleado', () => {
+    expect(extractoEmpleado(emp, [pago(50000)], jornadas, [], []).at(-1)?.saldo).toBe(60000);
+  });
+  it('un pago sin jornadas queda negativo y las jornadas posteriores lo compensan', () => {
+    expect(extractoEmpleado(emp, [pago(100000)], [], [], []).at(-1)?.saldo).toBe(-100000);
+    expect(extractoEmpleado(emp, [pago(100000)], jornadas, [], []).at(-1)?.saldo).toBe(10000);
+  });
+  it('no duplica las jornadas ya incluidas en un sueldo histórico', () => {
+    const historico = { ...pago(110000), tipo_pago: 'sueldo', estado: 'pendiente', periodo_desde: '2026-12-01', periodo_hasta: '2026-12-31' };
+    expect(extractoEmpleado(emp, [historico], jornadas, [], []).length).toBe(1);
+    expect(extractoEmpleado(emp, [historico], jornadas, [], []).at(-1)?.saldo).toBe(110000);
+  });
+  it('guardar o leer de nuevo la misma jornada no duplica haberes', () => {
+    expect(extractoEmpleado(emp, [], [...jornadas, ...jornadas], [], []).at(-1)?.saldo).toBe(110000);
+  });
+  it('el pago programado no genera haber ni entrega efectiva', () => {
+    expect(extractoEmpleado(emp, [{ ...pago(50000), estado: 'pendiente' }], jornadas, [], []).at(-1)?.saldo).toBe(110000);
+  });
+  it('verde significa FEMA debe y rojo significa empleado debe', () => {
+    expect(colorSaldo(60000)).toBe('text-empleado-favor');
+    expect(colorSaldo(-100000)).toBe('text-destructive');
+  });
+});

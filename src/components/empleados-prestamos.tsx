@@ -423,7 +423,7 @@ export function PrestamosEmpleadoTab() {
         </Button>
         <div className="ml-auto flex items-center gap-3">
           <span className="text-sm text-muted-foreground">
-            Total adeudado a la empresa: <b className="text-foreground">{formatPesos(totalAdeudado)}</b>
+            Total adeudado a la empresa: <b className="text-destructive">{formatPesos(totalAdeudado)}</b>
           </span>
           <NuevoPrestamoDialog />
         </div>

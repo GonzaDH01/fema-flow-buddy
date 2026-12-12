@@ -182,6 +182,7 @@ export function SemanasTrabajadasTab() {
       setDraft({});
       qc.invalidateQueries({ queryKey: ["fema_horas_semana"] });
       qc.invalidateQueries({ queryKey: ["fema_horas"] });
+      qc.invalidateQueries({ queryKey: ["fema_pagos_empleado"] });
       qc.invalidateQueries({ queryKey: ["fema_horas_cupon"] });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "No se pudo guardar la semana");
@@ -251,7 +252,7 @@ export function SemanasTrabajadasTab() {
                   {dias.map((f) => (
                     <TableCell key={f} className="w-14 min-w-14 text-center align-middle">
                       <div className="flex justify-center">
-                        <Checkbox checked={marcado(e.id, f)} onCheckedChange={(v) => toggle(e.id, f, Boolean(v))} />
+                        <Checkbox aria-label={`${e.nombre} · ${formatFecha(f)}`} checked={marcado(e.id, f)} onCheckedChange={(v) => toggle(e.id, f, Boolean(v))} />
                       </div>
                     </TableCell>
                   ))}

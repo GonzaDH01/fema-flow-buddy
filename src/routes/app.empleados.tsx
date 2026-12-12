@@ -36,7 +36,7 @@ import { LiquidarHectareasDialog } from "@/components/empleados-hectareas";
 
 
 
-export const Route = createFileRoute("/app/empleados")({ component: Page });
+export const Route = createFileRoute("/app/empleados")({ head: () => ({ meta: [{ title: "Empleados | FEMAFlow" }, { name: "description", content: "Asistencia, órdenes de pago y cuentas corrientes de empleados FEMA." }, { property: "og:title", content: "Empleados | FEMAFlow" }, { property: "og:description", content: "Asistencia y cuenta corriente de empleados FEMA." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }), component: Page });
 
 const FUNCIONES = FUNCIONES_EMPLEADO;
 const CONTRATACIONES = ["Mensualizado", "Jornal", "Por hora", "Contratado"];
@@ -116,7 +116,7 @@ function HeaderActions({ tab }: { tab: string }) {
       <Button variant="outline" size="sm" onClick={() => exportEmpleados()}>
         <FileDown className="size-4 mr-1" /> Exportar Excel
       </Button>
-      {tab === "pagos" && <><LiquidarHectareasDialog /><NuevoPagoDialog /></>}
+      {tab === "pagos" && <LiquidarHectareasDialog />}
       {tab === "historico" && <NuevoPagoDialog />}
 
       {tab === "personal" && <NuevoEmpleadoDialog />}
@@ -761,8 +761,8 @@ function ReporteTab() {
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Kpi label="Empleados activos" value={String(activos)} />
         <Kpi label="Total liquidado" value={formatPesos(totalLiq)} />
-        <Kpi label="Pagado" value={formatPesos(pagado)} tone="primary" />
-        <Kpi label="Pendiente" value={formatPesos(pendiente)} tone="destructive" />
+        <Kpi label="Pagado" value={formatPesos(pagado)} />
+        <Kpi label="Pendiente" value={formatPesos(pendiente)} tone="primary" />
       </div>
       <div className="rounded-lg border bg-card">
         <div className="p-4 border-b flex items-center justify-between">
@@ -800,7 +800,7 @@ function ReporteTab() {
 }
 
 function Kpi({ label, value, tone }: { label: string; value: string; tone?: "primary" | "destructive" }) {
-  const cls = tone === "primary" ? "text-primary" : tone === "destructive" ? "text-destructive" : "";
+  const cls = tone === "primary" ? "text-empleado-favor" : tone === "destructive" ? "text-destructive" : "";
   return (
     <div className="rounded-lg border bg-card p-4">
       <p className="text-xs uppercase text-muted-foreground">{label}</p>

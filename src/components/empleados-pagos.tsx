@@ -61,7 +61,7 @@ async function cuentaCajaEfectivo(userId: string) {
   return nueva;
 }
 const TIPO_LABEL: Record<string, string> = {
-  sueldo: "Sueldo", adelanto: "Adelanto", extra: "Extra", hectareas: "Hectáreas", alquiler: "Alquiler",
+  pago: "Pago", sueldo: "Sueldo", adelanto: "Adelanto", extra: "Extra", hectareas: "Hectáreas", alquiler: "Alquiler",
 };
 
 
@@ -163,7 +163,7 @@ function imprimirRecibo(p: {
 }
 
 function invalidarPagos(qc: ReturnType<typeof useQueryClient>) {
-  for (const k of ["fema_pagos_empleado", "facturas_empleado", "facturas_compra_asociar", "fema_facturas_compra", "fema_movimientos_pago", "dashboard", "cashflow-matrix"]) {
+  for (const k of ["fema_pagos_empleado", "fema_pagos_empleado_ledger", "fema_pagos_empleado_pendientes_resumen", "facturas_empleado", "facturas_compra_asociar", "fema_facturas_compra", "fema_movimientos_pago", "dashboard", "cashflow-matrix"]) {
     qc.invalidateQueries({ queryKey: [k] });
   }
 }
@@ -250,12 +250,12 @@ function detectarTramo(desde: string | null, hasta: string | null) {
 }
 
 // ============ NUEVO / EDITAR PAGO ============
-export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar pago", tipoInicial = "sueldo" }: { pago?: PagoEmpleado; onClose?: () => void; empleadoId?: string; label?: string; tipoInicial?: string } = {}) {
+export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Orden de pago", tipoInicial = "sueldo", directo = !pago || pago.tipo_pago === "pago", saldoSugerido = 0 }: { directo?: boolean; saldoSugerido?: number; pago?: PagoEmpleado; onClose?: () => void; empleadoId?: string; label?: string; tipoInicial?: string } = {}) {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [openState, setOpenState] = useState(false);
   const open = pago ? true : openState;
-  const setOpen = (o: boolean) => { if (pago) { if (!o) onClose?.(); } else setOpenState(o); };
+  const setOpen = (o: boolean) => { if (pago) { if (!o) onClose?.(); } else { if (o && directo) { setV(s => ({ ...s, tipo: "pago", monto: saldoSugerido > 0 ? String(saldoSugerido) : "", descontar: "", factura_id: "none" })); setProgramado(false); setPartes([]); } setOpenState(o); } };
   const hoy = new Date();
   const hoyIso = hoy.toLocaleDateString("en-CA");
   const [v, setV] = useState(() => pago ? {
@@ -266,9 +266,9 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
     monto: String(pago.monto ?? ""), detalle: pago.tareas ?? "", forma_pago: pago.forma_pago ?? "Transferencia",
     factura_id: pago.factura_compra_id ?? "none", descontar: "",
   } : {
-    empleado_id: empleadoId ?? "", tipo: tipoInicial, fecha: hoyIso,
+    empleado_id: empleadoId ?? "", tipo: directo ? "pago" : tipoInicial, fecha: hoyIso,
     mes: String(hoy.getMonth() + 1), anio: String(hoy.getFullYear()), tramo: "mes",
-    monto: "", detalle: "", forma_pago: "Transferencia",
+    monto: directo && saldoSugerido > 0 ? String(saldoSugerido) : "", detalle: "", forma_pago: "Transferencia",
     factura_id: "none", descontar: "",
   });
   const [cuentaIdState, setCuentaId] = useState<string>("");
@@ -312,13 +312,13 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
   const adelantosPend = prestamosEmp.filter((x) => x.p.concepto === ADELANTO_CONCEPTO).reduce((a, x) => a + x.saldo, 0);
   const autoDesc = useRef("");
   useEffect(() => {
-    if (pago) return;
+    if (pago || directo) return;
     const k = `${v.empleado_id}|${v.tipo}|${adelantosPend}`;
     if (autoDesc.current === k) return;
     autoDesc.current = k;
     if (v.tipo === "sueldo" && adelantosPend > 0.01) setV((s) => ({ ...s, descontar: String(Math.round(adelantosPend * 100) / 100) }));
     else if (v.tipo !== "sueldo") setV((s) => ({ ...s, descontar: "" }));
-  }, [pago, v.empleado_id, v.tipo, adelantosPend]);
+  }, [pago, directo, v.empleado_id, v.tipo, adelantosPend]);
 
   const emp = (empleados ?? []).find((e) => e.id === v.empleado_id);
   const facturasEmp = useMemo(
@@ -332,7 +332,7 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
     setV((s) => ({
       ...s,
       empleado_id: id,
-      monto: s.tipo === "sueldo" && base > 0 ? String(base) : s.monto,
+      monto: !directo && s.tipo === "sueldo" && base > 0 ? String(base) : s.monto,
       factura_id: "none",
     }));
   };
@@ -345,10 +345,14 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
     : partes;
   const sumaPartes = partesEf.reduce((a, x) => a + Number(x.monto || 0), 0);
 
+  const [guardandoPago, setGuardandoPago] = useState(false);
   const onSubmit = async () => {
+    if (guardandoPago) return;
+    setGuardandoPago(true);
+    try {
     if (!v.empleado_id) return toast.error("Seleccioná un empleado");
     const monto = Number(v.monto || 0);
-    if (monto <= 0) return toast.error("Ingresá el importe del pago");
+    if (!Number.isFinite(monto) || monto <= 0) return toast.error("Ingresá el importe del pago");
     const netoPagar = Math.round((monto - Number(v.descontar || 0)) * 100) / 100;
     const lineas = partesEf;
     if (!pago && !programado) {
@@ -453,6 +457,9 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
     invalidarPagos(qc);
     setOpen(false);
     if (!pago) { setV((s) => ({ ...s, monto: "", detalle: "", factura_id: "none", descontar: "" })); setPartes([]); setHa({ hectareas: "", tarifa: "" }); setCubre(""); }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "No se pudo guardar el pago");
+    } finally { setGuardandoPago(false); }
   };
 
   return (
@@ -463,7 +470,7 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
         </DialogTrigger>
       )}
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>{pago ? "Editar pago a empleado" : "Registrar pago a empleado"}</DialogTitle></DialogHeader>
+        <DialogHeader><DialogTitle>{pago ? "Editar pago a empleado" : directo ? "Orden de pago" : "Registrar pago a empleado"}</DialogTitle></DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
             <Label>Empleado</Label>
@@ -484,7 +491,7 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
             )}
           </div>
 
-          <div className="space-y-1.5">
+          {!directo && <div className="space-y-1.5">
             <Label>Tipo de pago</Label>
             <div className="grid grid-cols-2 gap-2">
               {TIPOS.map((t) => (
@@ -505,9 +512,9 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
                 </Button>
               ))}
             </div>
-          </div>
+          </div>}
 
-          {v.tipo === "sueldo" && (
+          {!directo && v.tipo === "sueldo" && (
             <div className="grid grid-cols-3 gap-3">
               <div className="space-y-1.5">
                 <Label>Mes</Label>
@@ -571,7 +578,7 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
             </div>
           </div>
 
-          {!pago && (
+          {!pago && !directo && (
             <div className="space-y-1.5">
               <Label>Estado</Label>
               <Select value={programado ? "pendiente" : "pagado"} onValueChange={(x) => setProgramado(x === "pendiente")}>
@@ -650,7 +657,7 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
                 <SelectContent>{FORMAS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" hidden={directo}>
               <Label>Factura del empleado</Label>
               <Select value={v.factura_id} onValueChange={(x) => set("factura_id", x)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
@@ -666,7 +673,7 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
             </div>
           </div>
 
-          {deudaTotal > 0.01 && (
+          {!directo && deudaTotal > 0.01 && (
             <div className="rounded-md border p-3 space-y-2">
               <p className="text-sm">
                 Este empleado debe <b>{formatPesos(deudaTotal)}</b> a la empresa
@@ -705,7 +712,7 @@ export function NuevoPagoDialog({ pago, onClose, empleadoId, label = "Registrar 
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
-          <Button onClick={onSubmit}>Guardar pago</Button>
+          <Button onClick={onSubmit} disabled={guardandoPago}>{guardandoPago ? "Guardando…" : "Guardar pago"}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -990,8 +997,8 @@ export function PagosEmpleadoTab() {
                   <TableCell className="text-xs">{r.forma_pago ?? "—"}</TableCell>
                   <TableCell>
                     {r.estado === "pagado"
-                      ? <Badge className="bg-primary/15 text-primary hover:bg-primary/15">● Pagado</Badge>
-                      : <Badge variant="outline" className="border-destructive text-destructive">● Pendiente</Badge>}
+                      ? <Badge variant="secondary">● Pagado</Badge>
+                      : <Badge variant="outline" className="border-empleado-favor text-empleado-favor">● Pendiente</Badge>}
                   </TableCell>
                   <TableCell className="text-xs">
                     {fac ? (
@@ -1303,7 +1310,7 @@ export function FacturasEmpleadoTab() {
                   <TableCell>
                     {f.estado === "pagada"
                       ? <Badge className="bg-primary/15 text-primary hover:bg-primary/15">Pagada</Badge>
-                      : <Badge variant="outline" className="border-destructive text-destructive">Pendiente</Badge>}
+                      : <Badge variant="outline" className="border-empleado-favor text-empleado-favor">Pendiente</Badge>}
                   </TableCell>
                 </TableRow>
               ))}
