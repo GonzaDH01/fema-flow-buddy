@@ -21,10 +21,8 @@ import { PagosEmpleadoTab, FacturasEmpleadoTab, NuevoPagoDialog, type PagoEmplea
 import { CampanaTab } from "@/components/empleados-campana";
 import { SemanasTrabajadasTab } from "@/components/empleados-semanas";
 import { CuponesPagoTab } from "@/components/empleados-cupones";
-import { LiquidadorTab } from "@/components/empleados-liquidador";
 import { PrestamosEmpleadoTab } from "@/components/empleados-prestamos";
-import { CuentaCorrienteLedger } from "@/components/empleados-ctacte-ledger";
-import { ParteDiarioTab } from "@/components/empleados-parte-diario";
+import { EmpleadosSaldosTab, CuentaCorrienteTab } from "@/components/empleados-ctacte-ledger";
 import {
   FichaEmpleadoDialog,
   FotoEmpleado,
@@ -64,6 +62,7 @@ type Hora = {
 
 function Page() {
   const [tab, setTab] = useState("ctacte");
+  const [empCta, setEmpCta] = useState("");
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
@@ -75,22 +74,25 @@ function Page() {
       </div>
       <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="flex-wrap">
-          <TabsTrigger value="ctacte">Cuentas corrientes</TabsTrigger>
-          <TabsTrigger value="liquidar">Asistencia y liquidación</TabsTrigger>
-          <TabsTrigger value="pagos">Movimientos</TabsTrigger>
+          <TabsTrigger value="ctacte">Empleados</TabsTrigger>
+          <TabsTrigger value="liquidar">Asistencia</TabsTrigger>
+          <TabsTrigger value="pagos">Cuenta Corriente</TabsTrigger>
           <TabsTrigger value="personal">Personal</TabsTrigger>
           <TabsTrigger value="carnets">Carnets</TabsTrigger>
           <TabsTrigger value="reporte">Campaña y Reporte</TabsTrigger>
           <TabsTrigger value="historico">Histórico / Facturas</TabsTrigger>
         </TabsList>
-        <TabsContent value="pagos"><PagosEmpleadoTab /></TabsContent>
-        <TabsContent value="liquidar" className="space-y-4">
-          <ParteDiarioTab />
-          <LiquidadorTab />
-          <SemanasTrabajadasTab />
-          <HorasTab />
+        <TabsContent value="pagos" className="space-y-4">
+          <CuentaCorrienteTab empId={empCta} setEmpId={setEmpCta} />
+          <details className="rounded-lg border">
+            <summary className="cursor-pointer p-3 text-sm font-medium">Todos los movimientos (listado general, solicitar facturas)</summary>
+            <PagosEmpleadoTab />
+          </details>
         </TabsContent>
-        <TabsContent value="ctacte" className="space-y-4"><CuentaCorrienteLedger onIrLiquidador={() => setTab("liquidar")} /><PrestamosEmpleadoTab /></TabsContent>
+        <TabsContent value="liquidar" className="space-y-4">
+          <SemanasTrabajadasTab />
+        </TabsContent>
+        <TabsContent value="ctacte" className="space-y-4"><EmpleadosSaldosTab onElegir={(id) => { setEmpCta(id); setTab("pagos"); }} /><PrestamosEmpleadoTab /></TabsContent>
         <TabsContent value="personal"><PersonalTab /></TabsContent>
         <TabsContent value="carnets"><CarnetsVencimientosTab /></TabsContent>
         <TabsContent value="reporte" className="space-y-4">
@@ -118,7 +120,6 @@ function HeaderActions({ tab }: { tab: string }) {
       {tab === "historico" && <NuevoPagoDialog />}
 
       {tab === "personal" && <NuevoEmpleadoDialog />}
-      {tab === "liquidar" && <NuevaHoraDialog />}
     </div>
   );
 }
