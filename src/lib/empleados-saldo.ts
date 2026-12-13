@@ -6,7 +6,7 @@ export type PagoSaldo = {
 };
 export type JornadaSaldo = { empleado_id: string | null; fecha: string; horas: number | string; referencia: string | null };
 export type EmpleadoSaldo = { id: string; frecuencia_pago?: string | null; importe_periodo?: number | null; sueldo_bruto?: number | null; valor_hora?: number | null };
-export type HectareasSaldo = { empleado_id: string | null; fecha: string | null; importe: number; hectareas: number; valor_ha: number; detalle: string | null; planilla_id: string | null; categoria: string | null };
+export type HectareasSaldo = { empleado_id: string | null; fecha: string | null; importe: number; hectareas: number; valor_ha: number; detalle: string | null; planilla_id: string | null; categoria: string | null; origen_factura?: boolean };
 export type LineaSaldo = { fecha: string; concepto: string; comp: string; estado: string; debe: number; haber: number; saldo: number };
 const redondear = (v: number) => Math.round(v * 100) / 100;
 
@@ -37,7 +37,7 @@ export function extractoEmpleado(emp: EmpleadoSaldo, pagos: PagoSaldo[], jornada
   for (const c of cargos) lineas.push({ fecha: c.fecha, concepto: c.concepto, comp: 'Cargo', estado: '—', debe: Number(c.monto ?? 0), haber: 0 });
   for (const h of hectareas) {
     if (h.empleado_id !== emp.id || !h.planilla_id || !h.fecha) continue;
-    lineas.push({ fecha: h.fecha, concepto: `Hectáreas · ${h.categoria === 'pasturas' ? 'Pasturas / Alfalfa' : 'Maíz / Sorgo'} · ${h.hectareas} ha × $${h.valor_ha}${h.detalle ? ` · ${h.detalle}` : ''}`, comp: 'Planilla bolsero', estado: 'Liquidado', debe: 0, haber: Number(h.importe) });
+    lineas.push({ fecha: h.fecha, concepto: `Hectáreas · ${h.categoria === 'pasturas' ? 'Pasturas / Alfalfa' : 'Maíz / Sorgo'} · ${h.hectareas} ha × $${h.valor_ha}${h.detalle ? ` · ${h.detalle}` : ''}`, comp: h.origen_factura ? 'Factura de venta' : 'Planilla bolsero', estado: 'Liquidado', debe: 0, haber: Number(h.importe) });
   }
   for (const d of devoluciones) lineas.push({ fecha: d.fecha, concepto: `Devolución · ${d.tipo}`, comp: 'Devolución', estado: '—', debe: 0, haber: Number(d.monto ?? 0) });
   let saldo = 0;

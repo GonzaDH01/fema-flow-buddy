@@ -28,7 +28,7 @@ function useDatosSaldo() {
     return (data ?? []) as JornadaSaldo[];
   }});
   const hectareas = useQuery({ queryKey: ["fema_liquidacion_ha", "saldo"], queryFn: async () => {
-    const { data, error } = await supabase.from("fema_liquidacion_ha").select("empleado_id,fecha,importe,hectareas,valor_ha,detalle,planilla_id,categoria").not("planilla_id", "is", null);
+    const { data, error } = await supabase.from("fema_liquidacion_ha").select("empleado_id,fecha,importe,hectareas,valor_ha,detalle,planilla_id,categoria,origen_factura").not("planilla_id", "is", null);
     if (error) throw error;
     return (data ?? []) as HectareasSaldo[];
   }});

@@ -33,7 +33,16 @@ import { LiquidacionVentaDialog } from "@/components/liquidacion-venta";
 import { RetencionesFacturaDialog } from "@/components/retenciones-factura";
 import { BadgePercent } from "lucide-react";
 
-export const Route = createFileRoute("/app/facturas")({ component: Page });
+export const Route = createFileRoute("/app/facturas")({
+  head: () => ({ meta: [
+    { title: "Facturación | FEMAFlow" },
+    { name: "description", content: "Facturas de venta y hectáreas de empleados según las planillas participantes." },
+    { property: "og:title", content: "Facturación | FEMAFlow" },
+    { property: "og:description", content: "Facturas de venta y hectáreas de empleados según las planillas participantes." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }), component: Page,
+});
 
 const TIPOS_COMPROBANTE = ["Factura", "Recibo", "Nota de Crédito", "Nota de Débito", "Estimado"] as const;
 // Misma selección de servicios frecuentes que en Presupuestos
@@ -160,6 +169,13 @@ function Page() {
   const [editEstim, setEditEstim] = useState<EstimGroup | null>(null);
   const [asociar, setAsociar] = useState<PlanillaRow | null>(null);
   const [asociarFacturaId, setAsociarFacturaId] = useState("");
+  const [planillasFactura, setPlanillasFactura] = useState<string[]>([]);
+  const [planillasAsociar, setPlanillasAsociar] = useState<string[]>([]);
+  const [asociando, setAsociando] = useState(false);
+  useEffect(() => { setPlanillasAsociar(asociar ? [asociar.id] : []); }, [asociar]);
+  useEffect(() => {
+    if (open) setPlanillasFactura(prefillPlanilla ? [prefillPlanilla.planilla.id] : []);
+  }, [open, prefillPlanilla]);
   const [selPresup, setSelPresup] = useState<string[]>([]);
   const [liq, setLiq] = useState<Row | null>(null);
   const [retFact, setRetFact] = useState<Row | null>(null);
@@ -272,28 +288,16 @@ function Page() {
       return;
     }
     if (!asociarFacturaId) { toast.error("Elegí la factura a asociar"); return; }
-    const fac = (data ?? []).find((f) => f.id === asociarFacturaId);
-    const { error } = await (supabase as any).from("fema_planillas_bolsero")
-      .update({ estado: "Facturado", factura_venta_id: asociarFacturaId }).eq("id", p.id);
-    if (error) { toast.error(error.message); return; }
-    // Si la factura no tiene metros ni cultivo cargados, los completa con los de la planilla
-    if (fac) {
-      const patch: Record<string, unknown> = {};
-      if (!Number(fac.metros_bolsa ?? 0) && Number(p.total_metros ?? 0) > 0) patch.metros_bolsa = Number(p.total_metros);
-      if (!fac.cultivo && p.cultivo) patch.cultivo = p.cultivo;
-      if (Object.keys(patch).length) {
-        await supabase.from("fema_facturas_venta").update(patch as any).eq("id", fac.id);
-        qc.invalidateQueries({ queryKey: ["fema_facturas_venta"] });
-      }
-    }
-    qc.setQueryData<PlanillaRow[]>(["fema_planillas_facturas", year], (old) =>
-      (old ?? []).map((x) => x.id === p.id ? { ...x, estado: "Facturado", factura_venta_id: asociarFacturaId } : x));
-    toast.success("Planilla asociada a la factura");
-    setAsociar(null);
-    setAsociarFacturaId("");
-    qc.invalidateQueries({ queryKey: ["fema_planillas_facturas"] });
-    qc.invalidateQueries({ queryKey: ["fema_planillas"] });
-    qc.invalidateQueries({ queryKey: ["dashboard"] });
+    if (asociando) return;
+    setAsociando(true);
+    try {
+      const ids = [...new Set([p.id, ...planillasAsociar])];
+      const { error } = await supabase.rpc("fema_ha_asociar_planillas", { _factura: asociarFacturaId, _planillas: ids });
+      if (error) { toast.error(error.message); return; }
+      toast.success("Planillas asociadas; hectáreas acreditadas cuando la factura tiene hectáreas y cultivo.");
+      setAsociar(null); setAsociarFacturaId("");
+      await Promise.all(["fema_planillas_facturas", "fema_planillas", "fema_liquidacion_ha", "dashboard"].map(key => qc.invalidateQueries({ queryKey: [key] })));
+    } finally { setAsociando(false); }
   };
 
   const desbloquearPlanilla = async (p: PlanillaRow) => {
@@ -608,6 +612,10 @@ function Page() {
       const { error } = await supabase.from("fema_facturas_venta").update(payload).eq("id", edit.id);
       if (error) { toast.error(error.message); return; }
       facturaId = edit.id;
+    } else if (planillasFactura.length > 0) {
+      const { data: id, error } = await supabase.rpc("fema_ha_guardar_factura", { _datos: payload, _planillas: planillasFactura });
+      if (error) { toast.error(error.message); return; }
+      facturaId = id;
     } else {
       const { data: ins, error } = await supabase.from("fema_facturas_venta").insert(payload).select("id").single();
       if (error) { toast.error(error.message); return; }
@@ -697,14 +705,11 @@ function Page() {
       qc.invalidateQueries({ queryKey: ["fema_presupuestos_facturas"] });
       qc.invalidateQueries({ queryKey: ["fema_presupuestos"] });
     }
-    // Si venía de una planilla de bolsero → queda facturada y bloqueada
-    if (!edit && prefillPlanilla) {
-      const { error: errPl } = await (supabase as any).from("fema_planillas_bolsero")
-        .update({ estado: "Facturado", factura_venta_id: facturaId }).eq("id", prefillPlanilla.planilla.id);
-      if (errPl) toast.error(`Planilla: ${errPl.message}`);
+    if (!edit && planillasFactura.length > 0) {
       qc.invalidateQueries({ queryKey: ["fema_planillas_facturas"] });
       qc.invalidateQueries({ queryKey: ["fema_planillas"] });
     }
+    qc.invalidateQueries({ queryKey: ["fema_liquidacion_ha"] });
     qc.invalidateQueries({ queryKey: ["fema_facturas_venta"] });
     qc.invalidateQueries({ queryKey: ["dashboard"] });
     qc.invalidateQueries({ queryKey: ["fema_movimientos_pago"] });
@@ -1217,6 +1222,9 @@ function Page() {
             prefill={prefill}
             prefillPresup={prefillPresup}
             prefillPlanilla={prefillPlanilla}
+            planillasDisponibles={planillas ?? []}
+            planillasFactura={planillasFactura}
+            cambiarPlanillas={setPlanillasFactura}
             clientes={clientes ?? []}
             year={year}
           />
@@ -1245,7 +1253,7 @@ function Page() {
               <SelectTrigger className="w-full min-w-0 [&>span]:truncate [&>span]:min-w-0"><SelectValue placeholder="Seleccioná la factura" /></SelectTrigger>
               <SelectContent className="max-w-[90vw]">
                 {(data ?? [])
-                  .filter((f) => f.tipo_comprobante !== "Estimado")
+                  .filter((f) => f.tipo_comprobante === "Factura")
                   .filter((f) => !asociar?.cliente_id || f.cliente_id === asociar.cliente_id)
                   .map((f) => (
                     <SelectItem key={f.id} value={f.id}>
@@ -1254,6 +1262,16 @@ function Page() {
                   ))}
               </SelectContent>
             </Select>
+            <p className="text-sm font-medium">Todas las planillas que cubre esta factura</p>
+            <p className="text-xs text-muted-foreground">Seleccioná el conjunto completo: se acredita al asociar y después no puede ampliarse sin alterar el historial.</p>
+            <div className="max-h-56 overflow-y-auto space-y-2">
+              {(planillas ?? []).filter(p => !p.factura_venta_id || p.factura_venta_id === asociarFacturaId).map(p => (
+                <label key={p.id} className="flex items-center gap-2 text-sm">
+                  <Checkbox aria-label={`Asociar planilla ${p.id}`} disabled={p.id === asociar?.id || !!p.factura_venta_id} checked={p.id === asociar?.id || p.factura_venta_id === asociarFacturaId || planillasAsociar.includes(p.id)} onCheckedChange={v => setPlanillasAsociar(ids => v ? [...ids, p.id] : ids.filter(id => id !== p.id))} />
+                  {formatFecha(p.fecha)} · {p.cliente_nombre} · {formatNumero(p.total_metros)} m
+                </label>
+              ))}
+            </div>
             {asociar?.cliente_id && (
               <p className="text-xs text-muted-foreground">
                 Se muestran las facturas del cliente de la planilla.
@@ -1262,7 +1280,7 @@ function Page() {
           </div>
           <DialogFooter className="flex-wrap gap-2">
             <Button variant="outline" onClick={() => { setAsociar(null); setAsociarFacturaId(""); }}>Cancelar</Button>
-            <Button onClick={asociarPlanilla}>Asociar</Button>
+            <Button disabled={asociando} onClick={asociarPlanilla}>{asociando ? "Asociando…" : "Asociar"}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -1324,12 +1342,15 @@ function SummaryTable({ title, col1, rows }: {
   );
 }
 
-function FormDialog({ onSubmit, initial, prefill, prefillPresup, prefillPlanilla, clientes, year }: {
+function FormDialog({ onSubmit, initial, prefill, prefillPresup, prefillPlanilla, planillasDisponibles, planillasFactura, cambiarPlanillas, clientes, year }: {
   onSubmit: (v: FormVals) => Promise<void>;
   initial: Row | null;
   prefill: PrefillEstim | null;
   prefillPresup?: PrefillPresup | null;
   prefillPlanilla?: PrefillPlanilla | null;
+  planillasDisponibles: PlanillaRow[];
+  planillasFactura: string[];
+  cambiarPlanillas: (ids: string[]) => void;
   clientes: { id: string; nombre: string }[];
   year: number;
 }) {
@@ -1562,7 +1583,21 @@ function FormDialog({ onSubmit, initial, prefill, prefillPresup, prefillPlanilla
           {initial ? "Editar" : "Nuevo"} {tipoComp === "Estimado" ? "Estimado / Plan de cuotas" : "Comprobante de Servicio"}
         </DialogTitle>
       </DialogHeader>
-      <form onSubmit={f.handleSubmit(onSubmit)} className="space-y-4">
+              {!initial && (
+          <div className="space-y-2 px-1">
+            <p className="text-sm font-medium">Planillas incluidas en esta factura</p>
+            <p className="text-xs text-muted-foreground">Seleccioná todas antes de guardar. Las hectáreas se reparten por sus metros y se acreditan automáticamente a sus participantes.</p>
+            <div className="max-h-40 overflow-y-auto space-y-2">
+              {planillasDisponibles.filter(p => !p.factura_venta_id).map(p => (
+                <label key={p.id} className="flex items-center gap-2 text-sm">
+                  <Checkbox aria-label={`Incluir planilla ${p.id}`} checked={planillasFactura.includes(p.id)} onCheckedChange={v => cambiarPlanillas(v ? [...planillasFactura, p.id] : planillasFactura.filter(id => id !== p.id))} />
+                  {formatFecha(p.fecha)} · {p.cliente_nombre} · {formatNumero(p.total_metros)} m
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+<form onSubmit={f.handleSubmit(onSubmit)} className="space-y-4">
         {/* Tipo de comprobante */}
         <fieldset className="rounded-md border border-border bg-muted/30 p-3">
           <legend className="px-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">

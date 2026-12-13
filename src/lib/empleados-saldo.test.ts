@@ -4,6 +4,14 @@ const emp = { id: 'zarate', frecuencia_pago: 'Por jornal', importe_periodo: 5500
 const jornadas = ['2026-12-10', '2026-12-11'].map(fecha => ({ empleado_id: emp.id, fecha, horas: 8, referencia: 'Semana 07/12/2026' }));
 const pago = (monto: number): PagoSaldo => ({ empleado_id: emp.id, fecha: '2026-12-12', monto, tipo_pago: 'pago', estado: 'pagado', periodo_desde: '2026-12-12', periodo_hasta: '2026-12-12' });
 describe('cuenta corriente confirmada', () => {
+  it('la factura genera un haber identificado sin pago y conserva su fecha', () => {
+    const h = { empleado_id: emp.id, fecha: '2026-12-13', importe: 71467.10, hectareas: 31.072650, valor_ha: 2300, detalle: 'Factura 20', planilla_id: 'p1', categoria: 'pasturas', origen_factura: true };
+    const linea = extractoEmpleado(emp, [], [], [], [], [h])[0];
+    expect(linea?.comp).toBe('Factura de venta');
+    expect(linea?.fecha).toBe('2026-12-13');
+    expect(linea?.haber).toBe(71467.10);
+    expect(linea?.debe).toBe(0);
+  });
   it('las hectáreas liquidadas conservan su importe aunque cambie la tarifa del empleado', () => {
     const h = { empleado_id: emp.id, fecha: '2026-12-13', importe: 46000, hectareas: 10, valor_ha: 4600, detalle: 'Lote 1', planilla_id: 'p1', categoria: 'maiz_sorgo' };
     const aumentado = { ...emp, valor_hectarea: 9000 };

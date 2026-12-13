@@ -2187,6 +2187,7 @@ export type Database = {
           hectareas: number
           id: string
           importe: number
+          origen_factura: boolean
           pago_id: string | null
           planilla_id: string | null
           updated_at: string
@@ -2205,6 +2206,7 @@ export type Database = {
           hectareas?: number
           id?: string
           importe?: number
+          origen_factura?: boolean
           pago_id?: string | null
           planilla_id?: string | null
           updated_at?: string
@@ -2222,6 +2224,7 @@ export type Database = {
           hectareas?: number
           id?: string
           importe?: number
+          origen_factura?: boolean
           pago_id?: string | null
           planilla_id?: string | null
           updated_at?: string
@@ -4302,11 +4305,30 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      fema_ha_asociar_planillas: {
+        Args: { _factura: string; _planillas: string[] }
+        Returns: undefined
+      }
       fema_ha_empleado_nombre: { Args: { _nombre: string }; Returns: string }
+      fema_ha_guardar_factura: {
+        Args: { _datos: Json; _planillas: string[] }
+        Returns: string
+      }
       fema_ha_participantes: {
         Args: { _planilla: string }
         Returns: {
           empleado_id: string
+        }[]
+      }
+      fema_ha_postear_factura: {
+        Args: { _factura: string }
+        Returns: undefined
+      }
+      fema_ha_reparto_factura: {
+        Args: { _factura: string }
+        Returns: {
+          hectareas: number
+          planilla_id: string
         }[]
       }
       fema_impactar_caja: {
@@ -4338,6 +4360,7 @@ export type Database = {
           hectareas: number
           id: string
           importe: number
+          origen_factura: boolean
           pago_id: string | null
           planilla_id: string | null
           updated_at: string

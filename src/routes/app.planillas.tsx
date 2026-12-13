@@ -21,7 +21,6 @@ import { imprimirPlanilla } from "@/lib/planilla-print";
 import { LiquidadorTerceros } from "@/components/liquidador-terceros";
 import { encontrarIdentidadOCR } from "@/lib/ocr-identidad";
 import { buscarTerceroOCR } from "@/lib/ocr-terceros";
-import { PlanillaHectareas } from "@/components/planilla-hectareas";
 
 export const Route = createFileRoute("/app/planillas")({
   head: () => ({ meta: [
@@ -438,13 +437,12 @@ function Page() {
                   <TableHead>Equipos</TableHead>
                   <TableHead className="text-right">Viajes</TableHead>
                   <TableHead className="text-right">Metros día</TableHead>
-                  <TableHead className="text-right">Hectáreas</TableHead>
                   <TableHead className="w-24"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtradas.length === 0 && (
-                  <TableRow><TableCell colSpan={11} className="py-8 text-center text-sm text-muted-foreground">
+                  <TableRow><TableCell colSpan={10} className="py-8 text-center text-sm text-muted-foreground">
                     Sin planillas cargadas para {year}.
                   </TableCell></TableRow>
                 )}
@@ -468,7 +466,6 @@ function Page() {
                     </TableCell>
                     <TableCell className="text-right">{formatNumero(p.total_viajes, 0)}</TableCell>
                     <TableCell className="text-right">{formatNumero(p.total_metros, 0)}</TableCell>
-                    <TableCell><PlanillaHectareas planilla={p} /></TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="icon" title="Imprimir" onClick={() => imprimirConEquipos(p)}>

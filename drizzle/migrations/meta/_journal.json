@@ -169,6 +169,48 @@
       "when": 1797176499451,
       "tag": "0023_verificar_confirmacion_hectareas",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797183324450,
+      "tag": "0024_hectareas_desde_factura",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797183360540,
+      "tag": "0025_proteger_participantes_factura_ha",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797183417308,
+      "tag": "0026_facturar_planillas_atomicamente",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797183506480,
+      "tag": "0027_verificar_hectareas_factura",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797183602348,
+      "tag": "0028_eventos_hectareas_solo_facturacion",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797183638863,
+      "tag": "0029_reverificar_eventos_factura_ha",
+      "breakpoints": true
     }
   ]
 }
