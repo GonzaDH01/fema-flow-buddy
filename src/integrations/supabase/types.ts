@@ -2786,6 +2786,9 @@ export type Database = {
           estado: string
           factura_venta_id: string | null
           fecha: string
+          hectareas: number | null
+          hectareas_confirmadas_at: string | null
+          hectareas_confirmadas_por: string | null
           id: string
           imagen_path: string | null
           lote: string | null
@@ -2811,6 +2814,9 @@ export type Database = {
           estado?: string
           factura_venta_id?: string | null
           fecha?: string
+          hectareas?: number | null
+          hectareas_confirmadas_at?: string | null
+          hectareas_confirmadas_por?: string | null
           id?: string
           imagen_path?: string | null
           lote?: string | null
@@ -2835,6 +2841,9 @@ export type Database = {
           estado?: string
           factura_venta_id?: string | null
           fecha?: string
+          hectareas?: number | null
+          hectareas_confirmadas_at?: string | null
+          hectareas_confirmadas_por?: string | null
           id?: string
           imagen_path?: string | null
           lote?: string | null

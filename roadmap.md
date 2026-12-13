@@ -1,4 +1,5 @@
 # Tareas actuales
+- [ ] Reemplazar «Liquidar hectáreas» por celda en la tabla; restringir candado a Franco. Pendiente definir su efecto sobre haberes.
 - [x] Validar CUIT y resolver nombres automáticamente en OCR y Planilla Bolsero; comprobado Liombal → Lionbal sin alterar registros reales.
 - [x] Conectar jornadas guardadas con haberes y saldos sin duplicar liquidaciones históricas.
 - [x] Orden de pago única y directa, sin concepto ni préstamo automático.

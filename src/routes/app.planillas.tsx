@@ -149,6 +149,7 @@ type Planilla = {
   zona: string | null; cultivo: string | null; imagen_path: string | null; observaciones: string | null;
   bolsas: number[] | null; total_viajes: number; total_metros: number; anio: number | null; mes: number | null;
   estado?: string | null; factura_venta_id?: string | null;
+  hectareas: number | null; hectareas_confirmadas_at: string | null;
 };
 type PlanillaEquipo = {
   id: string; planilla_id: string; equipo_id: string | null; activo_id: string | null; equipo_nombre: string;
@@ -437,12 +438,13 @@ function Page() {
                   <TableHead>Equipos</TableHead>
                   <TableHead className="text-right">Viajes</TableHead>
                   <TableHead className="text-right">Metros día</TableHead>
+                  <TableHead className="text-right">Hectáreas</TableHead>
                   <TableHead className="w-24"></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {filtradas.length === 0 && (
-                  <TableRow><TableCell colSpan={10} className="py-8 text-center text-sm text-muted-foreground">
+                  <TableRow><TableCell colSpan={11} className="py-8 text-center text-sm text-muted-foreground">
                     Sin planillas cargadas para {year}.
                   </TableCell></TableRow>
                 )}
@@ -466,9 +468,9 @@ function Page() {
                     </TableCell>
                     <TableCell className="text-right">{formatNumero(p.total_viajes, 0)}</TableCell>
                     <TableCell className="text-right">{formatNumero(p.total_metros, 0)}</TableCell>
+                    <TableCell><PlanillaHectareas planilla={p} /></TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
-                        <PlanillaHectareas planilla={p} />
                         <Button variant="ghost" size="icon" title="Imprimir" onClick={() => imprimirConEquipos(p)}>
                           <Printer className="h-4 w-4" />
                         </Button>
