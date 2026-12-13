@@ -19,7 +19,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Pencil, Trash2, ImagePlus, X, Printer } from "lucide-react";
 import { imprimirPlanilla } from "@/lib/planilla-print";
 import { LiquidadorTerceros } from "@/components/liquidador-terceros";
-import { encontrarIdentidadOCR } from "@/lib/ocr-identidad";
+import { nombreClientePlanilla, nombreEmpleadoPlanilla, resolverBolseroPlanilla, tituloPlanilla } from "@/lib/planilla-identidad";
 import { buscarTerceroOCR } from "@/lib/ocr-terceros";
 
 export const Route = createFileRoute("/app/planillas")({
@@ -262,8 +262,8 @@ function Page() {
   const clientesQ = useQuery({
     queryKey: ["fema_clientes_planilla"], enabled: !!user,
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from("fema_clientes").select("id,nombre").order("nombre");
-      if (error) throw error; return data as { id: string; nombre: string }[];
+      const { data, error } = await (supabase as any).from("fema_clientes").select("id,nombre,cuit").order("nombre");
+      if (error) throw error; return data as { id: string; nombre: string; cuit: string | null }[];
     },
   });
 
@@ -449,11 +449,11 @@ function Page() {
                 {filtradas.map((p) => (
                   <TableRow key={p.id}>
                     <TableCell>{formatFecha(p.fecha)}</TableCell>
-                    <TableCell>{p.cliente_nombre || "—"}</TableCell>
-                    <TableCell>{[p.establecimiento, p.lote].filter(Boolean).join(" / ") || "—"}</TableCell>
-                    <TableCell>{p.zona || "—"}</TableCell>
-                    <TableCell>{p.cultivo || "—"}</TableCell>
-                    <TableCell className="font-medium">{p.bolsero_nombre || "—"}</TableCell>
+                    <TableCell>{tituloPlanilla(p.cliente_nombre) || "—"}</TableCell>
+                    <TableCell>{[p.establecimiento, p.lote].filter(Boolean).map(tituloPlanilla).join(" / ") || "—"}</TableCell>
+                    <TableCell>{tituloPlanilla(p.zona) || "—"}</TableCell>
+                    <TableCell>{tituloPlanilla(p.cultivo) || "—"}</TableCell>
+                    <TableCell className="font-medium">{nombreEmpleadoPlanilla(p.bolsero_nombre ?? '') || "—"}</TableCell>
                     <TableCell>
                       <div className="flex flex-wrap gap-1">
                         {(porPlanilla[p.id] ?? []).map((e) => (
@@ -524,7 +524,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
   empleados: { id: string; nombre: string; activo: boolean | null }[];
   activos: Activo[];
   terceros: EquipoTercero[];
-  clientes: { id: string; nombre: string }[];
+  clientes: { id: string; nombre: string; cuit?: string | null }[];
 }) {
   const { user } = useAuth();
   const qc = useQueryClient();
@@ -671,17 +671,17 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
 
       if (texto(d.fecha) && /^\d{4}-\d{2}-\d{2}$/.test(texto(d.fecha))) { const f = texto(d.fecha); setFecha(Number(f.slice(0, 4)) < 2026 ? `2026${f.slice(4)}` : f); }
       if (texto(d.cliente)) {
-        const c = await buscarTerceroOCR("fema_clientes", texto(d.cliente), null);
-        if (c) { setClienteId(c.id); setClienteNombre(c.nombre); }
-        else { setClienteId("libre"); setClienteNombre(texto(d.cliente)); }
+        const c = await buscarTerceroOCR("fema_clientes", texto(d.cliente), null, true);
+        if (c) { setClienteId(c.id); setClienteNombre(nombreClientePlanilla(c)); }
+        else { setClienteId("libre"); setClienteNombre(tituloPlanilla(texto(d.cliente))); }
       }
       if (texto(d.establecimiento)) setEstablecimiento(texto(d.establecimiento));
       if (texto(d.lote)) setLote(texto(d.lote));
       if (texto(d.zona)) setZona(texto(d.zona));
       if (texto(d.cultivo)) setCultivo(texto(d.cultivo));
       if (texto(d.bolsero)) {
-        const e = encontrarIdentidadOCR(texto(d.bolsero), null, empleados);
-        if (e) { setEmpleadoId(e.id); setNombre(e.nombre); }
+        const e = resolverBolseroPlanilla(texto(d.bolsero), empleados);
+        if (e) { setEmpleadoId(e.id); setNombre(nombreEmpleadoPlanilla(e.nombre)); }
         else { setEmpleadoId("libre"); setNombre(texto(d.bolsero)); }
       }
       if (texto(d.observaciones)) setObservaciones(texto(d.observaciones));
@@ -749,8 +749,12 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
     setGuardando(true);
     try {
       const clienteResuelto = clienteId === "libre"
-        ? await buscarTerceroOCR("fema_clientes", clienteFinal, null)
-        : null;
+        ? await buscarTerceroOCR("fema_clientes", clienteFinal, null, true)
+        : clientes.find(c => c.id === clienteId) ?? null;
+      const bolseroResuelto = empleadoId === "libre"
+        ? resolverBolseroPlanilla(nombreFinal, empleados)
+        : empleados.find(e => e.id === empleadoId) ?? null;
+      if (!bolseroResuelto) throw new Error("No se encontró el bolsero en Empleados. Seleccioná su ficha antes de guardar.");
       let path = imagenPath;
       if (archivo) {
         const ext = archivo.name.split(".").pop() || "jpg";
@@ -765,14 +769,14 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
         user_id: user.id,
         fecha,
         cliente_id: clienteId !== "libre" ? clienteId : clienteResuelto?.id ?? null,
-        cliente_nombre: clienteResuelto?.nombre ?? (clienteFinal || null),
-        establecimiento: establecimiento.trim() || null,
-        lote: lote.trim() || null,
-        bolsero_empleado_id: empleadoId !== "libre" ? empleadoId : null,
+        cliente_nombre: clienteResuelto ? nombreClientePlanilla(clienteResuelto) : tituloPlanilla(clienteFinal) || null,
+        establecimiento: tituloPlanilla(establecimiento) || null,
+        lote: tituloPlanilla(lote) || null,
+        bolsero_empleado_id: bolseroResuelto.id,
         picador_empleado_id: picadorId !== "ninguno" ? picadorId : null,
-        bolsero_nombre: nombreFinal,
-        zona: zona.trim() || null,
-        cultivo: cultivo.trim() || null,
+        bolsero_nombre: nombreEmpleadoPlanilla(bolseroResuelto.nombre),
+        zona: tituloPlanilla(zona) || null,
+        cultivo: tituloPlanilla(cultivo) || null,
         observaciones: observaciones.trim() || null,
         imagen_path: path,
         bolsas: bolsas.map((v) => Number(v) || 0),
@@ -868,7 +872,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
                         <SelectTrigger className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="libre">Escribir</SelectItem>
-                          {clientes.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
+                          {clientes.map((c) => <SelectItem key={c.id} value={c.id}>{nombreClientePlanilla(c)}</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </div>
@@ -876,7 +880,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
                       <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="libre">Otro (escribir)</SelectItem>
-                        {clientes.map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}
+                        {clientes.map((c) => <SelectItem key={c.id} value={c.id}>{nombreClientePlanilla(c)}</SelectItem>)}
                       </SelectContent>
                     </Select>,
               )}
@@ -889,7 +893,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
                         <SelectTrigger className="h-8 w-28 text-xs"><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="libre">Escribir</SelectItem>
-                          {empleados.map((e) => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}
+                          {empleados.map((e) => <SelectItem key={e.id} value={e.id}>{nombreEmpleadoPlanilla(e.nombre)}</SelectItem>)}
                         </SelectContent>
                       </Select>
                     </div>
@@ -897,7 +901,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
                       <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="libre">Otro (escribir)</SelectItem>
-                        {empleados.map((e) => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}
+                        {empleados.map((e) => <SelectItem key={e.id} value={e.id}>{nombreEmpleadoPlanilla(e.nombre)}</SelectItem>)}
                       </SelectContent>
                     </Select>,
               )}

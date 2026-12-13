@@ -15,3 +15,4 @@
 
 - Invoice posting credits distinct FEMA participants per planilla (bolsero, selected picador, own-equipment drivers), using individual employee rates and excluding third parties. Why: actual participation determines earnings.
 - Own-equipment employee selectors persist driver IDs; unidentified legacy names must be linked before invoicing. Why: ambiguous names must not credit the wrong employee.
+- Planilla identity and display formatting live in planilla-identidad.ts and apply to manual and OCR saves; persist catalog IDs without changing official catalog names. Why: short display names must never replace fiscal identities or invent employee matches.

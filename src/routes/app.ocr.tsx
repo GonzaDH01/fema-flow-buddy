@@ -16,6 +16,7 @@ import { ingresarCombustibleAlTanque, precioPorLitro } from "@/lib/combustible-s
 import { referenciaCompra } from "@/components/combustible-compras";
 import { cuitValido, digitosCuit } from "@/lib/ocr-identidad";
 import { buscarTerceroOCR, registrarTerceroOCR } from "@/lib/ocr-terceros";
+import { nombreClientePlanilla, nombreEmpleadoPlanilla, resolverBolseroPlanilla, tituloPlanilla } from "@/lib/planilla-identidad";
 
 export const Route = createFileRoute("/app/ocr")({
   head: () => ({ meta: [
@@ -430,7 +431,11 @@ function Page() {
     if (!planilla || !user || saving) return;
     setSaving(true);
     try {
-      const cliente = await buscarTerceroOCR("fema_clientes", planilla.cliente ?? "", null);
+      const cliente = await buscarTerceroOCR("fema_clientes", planilla.cliente ?? "", null, true);
+      const { data: empleados, error: empleadosError } = await supabase.from('fema_empleados').select('id,nombre').order('id');
+      if (empleadosError) throw empleadosError;
+      const bolsero = resolverBolseroPlanilla(planilla.bolsero ?? '', empleados ?? []);
+      if (!bolsero) throw new Error('No se encontró el bolsero en Empleados. Completá nombre y apellido antes de guardar.');
       let imagen_path: string | null = null;
       if (b64 && mime) {
         try {
@@ -453,12 +458,13 @@ function Page() {
           user_id: user.id,
           fecha,
           cliente_id: cliente?.id ?? null,
-          cliente_nombre: cliente?.nombre ?? planilla.cliente ?? null,
-          establecimiento: planilla.establecimiento ?? null,
-          lote: planilla.lote ?? null,
-          zona: planilla.zona ?? null,
-          cultivo: planilla.cultivo ?? null,
-          bolsero_nombre: planilla.bolsero ?? null,
+          cliente_nombre: cliente ? nombreClientePlanilla(cliente) : tituloPlanilla(planilla.cliente) || null,
+          establecimiento: tituloPlanilla(planilla.establecimiento) || null,
+          lote: tituloPlanilla(planilla.lote) || null,
+          zona: tituloPlanilla(planilla.zona) || null,
+          cultivo: tituloPlanilla(planilla.cultivo) || null,
+          bolsero_empleado_id: bolsero.id,
+          bolsero_nombre: nombreEmpleadoPlanilla(bolsero.nombre),
           observaciones: planilla.observaciones ?? null,
           imagen_path,
           bolsas,

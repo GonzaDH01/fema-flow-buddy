@@ -1,6 +1,7 @@
 # Tareas actuales
 - [x] Acreditación desde factura, prorrateo por metros y retiro de columna/candado; pruebas reversibles y pantalla simulada.
-- [ ] Formato e identidad en Planilla Bolsero — guardado para próxima etapa.
+- [x] Formato e identidad en Planilla Bolsero — aplicado a tabla, selectores y guardado manual/OCR; 14 planillas normalizadas sin cambios financieros.
+- [ ] Identidad de tres planillas históricas (Walter Fagiano y Bartomo Giuliano) — espera aclaración del usuario; nombres del papel conservados.
 - [x] Selectores de picador y conductores; haberes para participantes FEMA con tarifa individual. Columna/candado retirados a favor de Facturación.
 - [x] Validar CUIT y resolver nombres automáticamente en OCR y Planilla Bolsero; comprobado Liombal → Lionbal sin alterar registros reales.
 - [x] Conectar jornadas guardadas con haberes y saldos sin duplicar liquidaciones históricas.

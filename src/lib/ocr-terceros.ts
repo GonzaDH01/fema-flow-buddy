@@ -1,8 +1,9 @@
 import { supabase } from '@/integrations/supabase/client';
 import { z } from 'zod';
 import { encontrarIdentidadOCR, type IdentidadOCR } from './ocr-identidad';
+import { resolverClientePlanilla } from './planilla-identidad';
 
-export async function buscarTerceroOCR(tabla: 'fema_clientes' | 'fema_proveedores', nombre: string, cuit: string | null): Promise<IdentidadOCR | null> {
+export async function buscarTerceroOCR(tabla: 'fema_clientes' | 'fema_proveedores', nombre: string, cuit: string | null, esPlanilla = false): Promise<IdentidadOCR | null> {
   // Read every visible page; never resolve against a silently truncated catalog.
   const catalogo: IdentidadOCR[] = [];
   for (let desde = 0; ; desde += 500) {
@@ -11,7 +12,7 @@ export async function buscarTerceroOCR(tabla: 'fema_clientes' | 'fema_proveedore
     catalogo.push(...(data ?? []));
     if ((data?.length ?? 0) < 500) break;
   }
-  return encontrarIdentidadOCR(nombre, cuit, catalogo);
+  return esPlanilla && !cuit ? resolverClientePlanilla(nombre, catalogo) : encontrarIdentidadOCR(nombre, cuit, catalogo);
 }
 
 /** Resolve and create under one database lock; RLS still applies to the caller. */
