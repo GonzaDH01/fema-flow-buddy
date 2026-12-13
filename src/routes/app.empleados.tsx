@@ -307,6 +307,7 @@ const EMPLEADO_VACIO = {
   fecha_ingreso: "", sueldo_bruto: "0", valor_hora: "0", activo: "Activo",
   contacto_emergencia: "", obra_social: "", observaciones: "",
   forma_pago: "Transferencia bancaria", frecuencia_pago: "Mensual", importe_periodo: "0",
+  valor_hectarea: "4600",
 };
 
 function NuevoEmpleadoDialog() {
@@ -377,6 +378,7 @@ function NuevoEmpleadoDialog() {
 
   const onSubmit = async () => {
     if (!v.nombre.trim()) return toast.error("Nombre requerido");
+    if (!Number.isFinite(Number(v.valor_hectarea)) || Number(v.valor_hectarea) < 0) return toast.error("La tarifa por hectárea debe ser un importe válido y no negativo.");
     setGuardando(true);
     if (v.dni.trim()) {
       const { data: repetido } = await supabase
@@ -403,6 +405,7 @@ function NuevoEmpleadoDialog() {
         forma_pago: v.forma_pago || null,
         frecuencia_pago: v.frecuencia_pago || null,
         importe_periodo: Number(v.importe_periodo || 0),
+        valor_hectarea: Number(v.valor_hectarea || 0),
       };
       const { data: creado, error } = await supabase.from("fema_empleados").insert(payload).select("id").single();
       if (error) { toast.error(error.message); return; }
@@ -532,6 +535,11 @@ function NuevoEmpleadoDialog() {
               <div className="space-y-1.5">
                 <Label>{etiquetaImporte(v.frecuencia_pago)}</Label>
                 <Input type="number" value={v.importe_periodo} onChange={(e) => set("importe_periodo", e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="nuevo-tarifa-maiz">Maíz / Sorgo ($ por ha)</Label>
+                <Input id="nuevo-tarifa-maiz" type="number" min="0" step="0.01" value={v.valor_hectarea} onChange={e => set('valor_hectarea', e.target.value)} />
+                <p className="text-xs text-muted-foreground">Pasturas / Alfalfa: {formatPesos(Math.max(0, Number(v.valor_hectarea) || 0) * 0.5)} por ha (50%).</p>
               </div>
             </div>
           </div>

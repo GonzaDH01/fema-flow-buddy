@@ -1,4 +1,4 @@
-import { extractoEmpleado, colorSaldo, type PagoSaldo, type JornadaSaldo } from "@/lib/empleados-saldo";
+import { extractoEmpleado, colorSaldo, type PagoSaldo, type JornadaSaldo, type HectareasSaldo } from "@/lib/empleados-saldo";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -28,11 +28,16 @@ function useDatosSaldo() {
     if (error) throw error;
     return (data ?? []) as JornadaSaldo[];
   }});
-  return { pagos: pagos.data ?? [], horas: horas.data ?? [], cargando: pagos.isPending || horas.isPending, error: pagos.error ?? horas.error };
+  const hectareas = useQuery({ queryKey: ["fema_liquidacion_ha", "saldo"], queryFn: async () => {
+    const { data, error } = await supabase.from("fema_liquidacion_ha").select("empleado_id,fecha,importe,hectareas,valor_ha,detalle,planilla_id,categoria").not("planilla_id", "is", null);
+    if (error) throw error;
+    return (data ?? []) as HectareasSaldo[];
+  }});
+  return { pagos: pagos.data ?? [], horas: horas.data ?? [], hectareas: hectareas.data ?? [], cargando: pagos.isPending || horas.isPending || hectareas.isPending, error: pagos.error ?? horas.error ?? hectareas.error };
 }
-function calcularExtracto(emp: any, pagos: PagoSaldo[], horas: JornadaSaldo[], prestamos: Prestamo[], movs: any[]) {
+function calcularExtracto(emp: any, pagos: PagoSaldo[], horas: JornadaSaldo[], prestamos: Prestamo[], movs: any[], hectareas: HectareasSaldo[]) {
   const cargos = prestamos.filter(p => p.empleado_id === emp.id && !(p.concepto === "Adelanto de sueldo" && pagos.some(x => x.empleado_id === emp.id && x.tipo_pago === "adelanto" && x.estado !== "anulado" && x.fecha === p.fecha && Number(x.monto) === Number(p.monto))));
-  return extractoEmpleado(emp, pagos, horas, cargos, movs.filter(m => m.empleado_id === emp.id));
+  return extractoEmpleado(emp, pagos, horas, cargos, movs.filter(m => m.empleado_id === emp.id), hectareas);
 }
 
 /** Solapa «Empleados»: listado general con saldo neto. Tocar un empleado abre su cuenta corriente. */
@@ -65,10 +70,10 @@ export function CuentaCorrienteTab({ empId, setEmpId }: { empId: string; setEmpI
   const { data: prestamos = [] } = usePrestamos();
   const { data: movs = [] } = usePrestamoMovs();
   const { data: empleados = [] } = useEmpleadosLedger();
-  const { pagos, horas, cargando, error } = useDatosSaldo();
+  const { pagos, horas, hectareas, cargando, error } = useDatosSaldo();
   const visibles = empleados.filter(e => verInactivos || e.activo !== false || e.id === empId);
   const emp = empleados.find(e => e.id === empId);
-  const lineas = useMemo(() => emp ? calcularExtracto(emp, pagos, horas, prestamos, movs) : [], [emp, pagos, horas, prestamos, movs]);
+  const lineas = useMemo(() => emp ? calcularExtracto(emp, pagos, horas, prestamos, movs, hectareas) : [], [emp, pagos, horas, prestamos, movs, hectareas]);
 
   const qc = useQueryClient();
   const abiertas = prestamos.filter((p) => p.empleado_id === empId).map((p) => {
@@ -209,7 +214,7 @@ function ResumenCtaCte({ empleados, prestamos, movs, onElegir }: {
 }) {
   const [buscar, setBuscar] = useState("");
   const [verInactivos, setVerInactivos] = useState(false);
-  const { pagos, horas, cargando, error } = useDatosSaldo();
+  const { pagos, horas, hectareas, cargando, error } = useDatosSaldo();
   const { data: carnets = [] } = useQuery({
     queryKey: ["fema_empleado_carnets_resumen"],
     queryFn: async () => {
@@ -226,10 +231,10 @@ function ResumenCtaCte({ empleados, prestamos, movs, onElegir }: {
     return empleados
       .filter(e => (verInactivos || e.activo !== false) && e.nombre.toLowerCase().includes(buscar.toLowerCase()))
       .map(e => {
-        const saldo = calcularExtracto(e, pagos, horas, prestamos as Prestamo[], movs).at(-1)?.saldo ?? 0;
+        const saldo = calcularExtracto(e, pagos, horas, prestamos as Prestamo[], movs, hectareas).at(-1)?.saldo ?? 0;
         return { e, adeuda: Math.max(0, -saldo), aPagar: Math.max(0, saldo) };
       });
-  }, [empleados, prestamos, movs, pagos, horas, buscar, verInactivos]);
+  }, [empleados, prestamos, movs, pagos, horas, hectareas, buscar, verInactivos]);
   const totPagar = filas.reduce((a, f) => a + f.aPagar, 0);
   const totAdeuda = filas.reduce((a, f) => a + f.adeuda, 0);
 

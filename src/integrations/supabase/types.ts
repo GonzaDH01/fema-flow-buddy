@@ -2177,41 +2177,53 @@ export type Database = {
       }
       fema_liquidacion_ha: {
         Row: {
+          categoria: string | null
+          confirmacion_mail: string | null
           created_at: string
           detalle: string | null
           empleado_id: string | null
           factura_venta_id: string | null
+          fecha: string | null
           hectareas: number
           id: string
           importe: number
           pago_id: string
+          planilla_id: string | null
           updated_at: string
           user_id: string
           valor_ha: number
         }
         ComputedFields: never
         Insert: {
+          categoria?: string | null
+          confirmacion_mail?: string | null
           created_at?: string
           detalle?: string | null
           empleado_id?: string | null
           factura_venta_id?: string | null
+          fecha?: string | null
           hectareas?: number
           id?: string
           importe?: number
           pago_id: string
+          planilla_id?: string | null
           updated_at?: string
           user_id: string
           valor_ha?: number
         }
         Update: {
+          categoria?: string | null
+          confirmacion_mail?: string | null
           created_at?: string
           detalle?: string | null
           empleado_id?: string | null
           factura_venta_id?: string | null
+          fecha?: string | null
           hectareas?: number
           id?: string
           importe?: number
           pago_id?: string
+          planilla_id?: string | null
           updated_at?: string
           user_id?: string
           valor_ha?: number
@@ -2243,6 +2255,13 @@ export type Database = {
             columns: ["pago_id"]
             isOneToOne: false
             referencedRelation: "fema_pagos_empleado"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fema_liquidacion_ha_planilla_id_fkey"
+            columns: ["planilla_id"]
+            isOneToOne: false
+            referencedRelation: "fema_planillas_bolsero"
             referencedColumns: ["id"]
           },
         ]
@@ -4262,6 +4281,39 @@ export type Database = {
           _nuevo_estado: string
         }
         Returns: Json
+      }
+      fema_liquidar_ha_planilla: {
+        Args: {
+          _categoria: string
+          _confirmacion: string
+          _empleado: string
+          _fecha: string
+          _hectareas: number
+          _planilla: string
+        }
+        Returns: {
+          categoria: string | null
+          confirmacion_mail: string | null
+          created_at: string
+          detalle: string | null
+          empleado_id: string | null
+          factura_venta_id: string | null
+          fecha: string | null
+          hectareas: number
+          id: string
+          importe: number
+          pago_id: string
+          planilla_id: string | null
+          updated_at: string
+          user_id: string
+          valor_ha: number
+        }
+        SetofOptions: {
+          from: "*"
+          to: "fema_liquidacion_ha"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       fema_mover_fondos: {
         Args: {

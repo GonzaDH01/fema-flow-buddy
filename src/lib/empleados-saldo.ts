@@ -6,11 +6,12 @@ export type PagoSaldo = {
 };
 export type JornadaSaldo = { empleado_id: string | null; fecha: string; horas: number | string; referencia: string | null };
 export type EmpleadoSaldo = { id: string; frecuencia_pago?: string | null; importe_periodo?: number | null; sueldo_bruto?: number | null; valor_hora?: number | null };
+export type HectareasSaldo = { empleado_id: string | null; fecha: string | null; importe: number; hectareas: number; valor_ha: number; detalle: string | null; planilla_id: string | null; categoria: string | null };
 export type LineaSaldo = { fecha: string; concepto: string; comp: string; estado: string; debe: number; haber: number; saldo: number };
 const redondear = (v: number) => Math.round(v * 100) / 100;
 
 /** Historical salary periods already carry their earned amount; attendance must not add it twice. */
-export function extractoEmpleado(emp: EmpleadoSaldo, pagos: PagoSaldo[], jornadas: JornadaSaldo[], cargos: { fecha: string; concepto: string; monto: number | string | null }[], devoluciones: { fecha: string; monto: number | string | null; tipo: string }[]): LineaSaldo[] {
+export function extractoEmpleado(emp: EmpleadoSaldo, pagos: PagoSaldo[], jornadas: JornadaSaldo[], cargos: { fecha: string; concepto: string; monto: number | string | null }[], devoluciones: { fecha: string; monto: number | string | null; tipo: string }[], hectareas: HectareasSaldo[] = []): LineaSaldo[] {
   const propios = pagos.filter(p => p.empleado_id === emp.id && p.estado !== 'anulado');
   const lineas: Omit<LineaSaldo, 'saldo'>[] = propios.map(p => ({
     fecha: p.fecha, concepto: p.tipo_pago === 'pago' ? `Orden de pago${p.tareas ? ` — ${p.tareas}` : ''}` : `${p.tipo_pago ?? p.modalidad ?? 'Haber'}${p.tareas ? ` — ${p.tareas}` : ''}`,
@@ -34,6 +35,10 @@ export function extractoEmpleado(emp: EmpleadoSaldo, pagos: PagoSaldo[], jornada
     lineas.push({ fecha: j.fecha, concepto: `Jornada trabajada${j.referencia ? ` · ${j.referencia}` : ''}`, comp: 'Asistencia', estado: 'Devengado', debe: 0, haber: redondear(haber) });
   }
   for (const c of cargos) lineas.push({ fecha: c.fecha, concepto: c.concepto, comp: 'Cargo', estado: '—', debe: Number(c.monto ?? 0), haber: 0 });
+  for (const h of hectareas) {
+    if (h.empleado_id !== emp.id || !h.planilla_id || !h.fecha) continue;
+    lineas.push({ fecha: h.fecha, concepto: `Hectáreas · ${h.categoria === 'pasturas' ? 'Pasturas / Alfalfa' : 'Maíz / Sorgo'} · ${h.hectareas} ha × $${h.valor_ha}${h.detalle ? ` · ${h.detalle}` : ''}`, comp: 'Planilla bolsero', estado: 'Liquidado', debe: 0, haber: Number(h.importe) });
+  }
   for (const d of devoluciones) lineas.push({ fecha: d.fecha, concepto: `Devolución · ${d.tipo}`, comp: 'Devolución', estado: '—', debe: 0, haber: Number(d.monto ?? 0) });
   let saldo = 0;
   return lineas.sort((a,b) => a.fecha.localeCompare(b.fecha)).map(l => ({ ...l, saldo: (saldo = redondear(saldo + l.haber - l.debe)) }));

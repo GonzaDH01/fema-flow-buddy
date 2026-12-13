@@ -127,6 +127,20 @@
       "when": 1797170889675,
       "tag": "0017_ocr_alta_tercero_atomica",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797173876015,
+      "tag": "0018_hectareas_planilla_importe_fijo",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797174106805,
+      "tag": "0019_tarifa_inicial_hectarea_empleados",
+      "breakpoints": true
     }
   ]
 }

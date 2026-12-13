@@ -1,0 +1,1 @@
+ALTER TABLE public.fema_empleados ALTER COLUMN valor_hectarea SET DEFAULT 4600;

@@ -4,6 +4,9 @@
 - Employee module tabs: «Empleados» (list with saldo neto), «Asistencia» (only the weekly grid writing `fema_horas_trabajadas`; Parte diario and Liquidador UIs retired, data kept), «Cuenta Corriente» (employee buttons + unified ledger, saldo = haberes − pagos − cargos + devoluciones). Why: owner's chosen workflow.
 - New employee orders use tipo_pago="pago", debit only, and never create mirror loans; legacy salary records and mirror advances remain supported. Why: all new deliveries are direct payments.
 - Employee summaries and detail use empleados-saldo.ts, adding attendance outside legacy salary periods. Why: earned work must update both tabs without double-counting old salaries.
+- Employee hectare rates are editable in the payment tab; pastures uses half the maize rate. Why: one base tariff prevents independent rates drifting apart.
+- Planilla hectare earnings use fema_liquidacion_ha snapshots posted by fema_liquidar_ha_planilla; the database freezes linked rows and deduplicates employee/planilla. Why: later tariff changes and retries must not rewrite or duplicate historical earnings.
+- Both employee balance tabs read linked hectare snapshots through empleados-saldo.ts, without creating payments or cash entries. Why: earning hectares and delivering money are separate operations; legacy unlinked rows remain accounted through their original payments.
 - Employee-positive balances use text-empleado-favor and negative balances text-destructive. Why: green means FEMA owes, including dark theme.
 - Linking employee payments to an ARCA invoice from cuenta corriente imputes each payment's own amount (`imputarPagoAFactura`), never the whole balance. Why: several payments must add up to one invoice.
 - OCR identity rules live in ocr-identidad.ts and catalog reads in ocr-terceros.ts; both OCR and Planilla Bolsero use them. Why: checksum validation, CUIT-first identity and unambiguous name matching must agree across entry paths.

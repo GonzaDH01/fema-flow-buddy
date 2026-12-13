@@ -4,6 +4,18 @@ const emp = { id: 'zarate', frecuencia_pago: 'Por jornal', importe_periodo: 5500
 const jornadas = ['2026-12-10', '2026-12-11'].map(fecha => ({ empleado_id: emp.id, fecha, horas: 8, referencia: 'Semana 07/12/2026' }));
 const pago = (monto: number): PagoSaldo => ({ empleado_id: emp.id, fecha: '2026-12-12', monto, tipo_pago: 'pago', estado: 'pagado', periodo_desde: '2026-12-12', periodo_hasta: '2026-12-12' });
 describe('cuenta corriente confirmada', () => {
+  it('las hectáreas liquidadas conservan su importe aunque cambie la tarifa del empleado', () => {
+    const h = { empleado_id: emp.id, fecha: '2026-12-13', importe: 46000, hectareas: 10, valor_ha: 4600, detalle: 'Lote 1', planilla_id: 'p1', categoria: 'maiz_sorgo' };
+    const aumentado = { ...emp, valor_hectarea: 9000 };
+    expect(extractoEmpleado(aumentado, [], [], [], [], [h]).at(-1)?.saldo).toBe(46000);
+  });
+  it('las hectáreas son haber sin generar pago ni caja y no duplican las antiguas', () => {
+    const h = { empleado_id: emp.id, fecha: '2026-12-13', importe: 23000, hectareas: 10, valor_ha: 2300, detalle: null, planilla_id: 'p1', categoria: 'pasturas' };
+    const lineas = extractoEmpleado(emp, [], [], [], [], [h, { ...h, planilla_id: null }]);
+    expect(lineas).toHaveLength(1);
+    expect(lineas[0]?.debe).toBe(0);
+    expect(lineas[0]?.haber).toBe(23000);
+  });
   it('dos jornadas a 55000 generan 110000 de haber', () => {
     expect(extractoEmpleado(emp, [], jornadas, [], []).at(-1)?.saldo).toBe(110000);
   });

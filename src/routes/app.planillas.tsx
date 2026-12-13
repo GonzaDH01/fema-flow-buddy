@@ -21,6 +21,7 @@ import { imprimirPlanilla } from "@/lib/planilla-print";
 import { LiquidadorTerceros } from "@/components/liquidador-terceros";
 import { encontrarIdentidadOCR } from "@/lib/ocr-identidad";
 import { buscarTerceroOCR } from "@/lib/ocr-terceros";
+import { PlanillaHectareas } from "@/components/planilla-hectareas";
 
 export const Route = createFileRoute("/app/planillas")({
   head: () => ({ meta: [
@@ -467,6 +468,7 @@ function Page() {
                     <TableCell className="text-right">{formatNumero(p.total_metros, 0)}</TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
+                        <PlanillaHectareas planilla={p} />
                         <Button variant="ghost" size="icon" title="Imprimir" onClick={() => imprimirConEquipos(p)}>
                           <Printer className="h-4 w-4" />
                         </Button>

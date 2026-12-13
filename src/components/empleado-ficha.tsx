@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CarnetsEmpleado } from "@/components/empleado-carnets";
+import { tarifaHectarea } from "@/lib/empleados-tarifa-ha";
 
 const BUCKET = "empleados-doc";
 export const FORMAS_PAGO = [
@@ -93,6 +94,7 @@ export type EmpleadoFicha = {
   alias_cbu?: string | null;
   titular_cuenta?: string | null;
   importe_periodo?: number | null;
+  valor_hectarea?: number | null;
   tareas?: string | null;
   maquinaria?: string | null;
   observaciones: string | null;
@@ -240,6 +242,7 @@ export function FichaEmpleadoDialog({
     alias_cbu: empleado.alias_cbu ?? "",
     titular_cuenta: empleado.titular_cuenta ?? "",
     importe_periodo: String(empleado.importe_periodo ?? 0),
+    valor_hectarea: String(empleado.valor_hectarea ?? 0),
     tareas: empleado.tareas ?? "",
     maquinaria: empleado.maquinaria ?? "",
     observaciones: empleado.observaciones ?? "",
@@ -261,6 +264,10 @@ export function FichaEmpleadoDialog({
   };
 
   const guardar = async () => {
+    if (!Number.isFinite(Number(v.valor_hectarea)) || Number(v.valor_hectarea) < 0) {
+      toast.error('La tarifa por hectárea debe ser un importe válido y no negativo.');
+      return;
+    }
     setGuardando(true);
     const { error } = await supabase
       .from("fema_empleados")
@@ -288,6 +295,7 @@ export function FichaEmpleadoDialog({
         alias_cbu: v.alias_cbu || null,
         titular_cuenta: v.titular_cuenta || null,
         importe_periodo: Number(v.importe_periodo || 0),
+        valor_hectarea: Number(v.valor_hectarea || 0),
         tareas: v.tareas || null,
         maquinaria: v.maquinaria || null,
         observaciones: v.observaciones || null,
@@ -301,6 +309,8 @@ export function FichaEmpleadoDialog({
     toast.success("Ficha actualizada");
     qc.invalidateQueries({ queryKey: ["fema_empleados"] });
     qc.invalidateQueries({ queryKey: ["fema_empleados_min"] });
+    qc.invalidateQueries({ queryKey: ["fema_empleados_ha"] });
+    qc.invalidateQueries({ queryKey: ["fema_empleados_ledger"] });
     onClose();
   };
 
@@ -441,6 +451,20 @@ export function FichaEmpleadoDialog({
         </TabsContent>
 
         <TabsContent value="pago" className="mt-4 space-y-3">
+          <div className="rounded-md border p-3 space-y-3">
+            <p className="font-semibold">Tarifas por hectárea</p>
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="tarifa-maiz">Maíz / Sorgo ($ por ha)</Label>
+                <Input id="tarifa-maiz" type="number" min="0" step="0.01" value={v.valor_hectarea} onChange={e => set('valor_hectarea', e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="tarifa-pasturas">Pasturas / Alfalfa ($ por ha · 50%)</Label>
+                <Input id="tarifa-pasturas" readOnly value={tarifaHectarea(Math.max(0, Number(v.valor_hectarea) || 0), 'pasturas')} />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">Cambiar la tarifa solo afecta nuevas liquidaciones. Los importes ya liquidados en cuenta corriente no cambian.</p>
+          </div>
           <div className="grid gap-3 md:grid-cols-2">
             <div className="space-y-1.5">
               <Label>Forma de pago</Label>
