@@ -6,3 +6,5 @@
 - Employee summaries and detail use empleados-saldo.ts, adding attendance outside legacy salary periods. Why: earned work must update both tabs without double-counting old salaries.
 - Employee-positive balances use text-empleado-favor and negative balances text-destructive. Why: green means FEMA owes, including dark theme.
 - Linking employee payments to an ARCA invoice from cuenta corriente imputes each payment's own amount (`imputarPagoAFactura`), never the whole balance. Why: several payments must add up to one invoice.
+- OCR identity rules live in ocr-identidad.ts and catalog reads in ocr-terceros.ts; both OCR and Planilla Bolsero use them. Why: checksum validation, CUIT-first identity and unambiguous name matching must agree across entry paths.
+- OCR never overwrites an existing official name; conflicting CUITs and ambiguous matches stop saving. The invoker-rights fema_ocr_resolver_tercero RPC serializes OCR creation and repeats matching; normalized CUIT unique indexes also protect other writers. Why: spelling corrections must not merge different fiscal identities.

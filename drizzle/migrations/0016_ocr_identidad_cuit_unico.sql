@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX IF NOT EXISTS fema_clientes_cuit_normalizado_unique ON public.fema_clientes ((regexp_replace(cuit, '[^0-9]', '', 'g'))) WHERE cuit IS NOT NULL AND regexp_replace(cuit, '[^0-9]', '', 'g') <> '';
+CREATE UNIQUE INDEX IF NOT EXISTS fema_proveedores_cuit_normalizado_unique ON public.fema_proveedores ((regexp_replace(cuit, '[^0-9]', '', 'g'))) WHERE cuit IS NOT NULL AND regexp_replace(cuit, '[^0-9]', '', 'g') <> '';

@@ -19,8 +19,19 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Pencil, Trash2, ImagePlus, X, Printer } from "lucide-react";
 import { imprimirPlanilla } from "@/lib/planilla-print";
 import { LiquidadorTerceros } from "@/components/liquidador-terceros";
+import { encontrarIdentidadOCR } from "@/lib/ocr-identidad";
+import { buscarTerceroOCR } from "@/lib/ocr-terceros";
 
-export const Route = createFileRoute("/app/planillas")({ component: Page });
+export const Route = createFileRoute("/app/planillas")({
+  head: () => ({ meta: [
+    { title: "Planilla Bolsero | FEMAFlow" },
+    { name: "description", content: "Registro diario de picado y embolsado de FEMA." },
+    { property: "og:title", content: "Planilla Bolsero | FEMAFlow" },
+    { property: "og:description", content: "Registro diario de picado y embolsado de FEMA." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }), component: Page,
+});
 
 const BUCKET = "planillas-img";
 const CANT_BOLSAS = 7;
@@ -656,7 +667,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
 
       if (texto(d.fecha) && /^\d{4}-\d{2}-\d{2}$/.test(texto(d.fecha))) { const f = texto(d.fecha); setFecha(Number(f.slice(0, 4)) < 2026 ? `2026${f.slice(4)}` : f); }
       if (texto(d.cliente)) {
-        const c = clientes.find((x) => x.nombre.trim().toLowerCase() === texto(d.cliente).toLowerCase());
+        const c = await buscarTerceroOCR("fema_clientes", texto(d.cliente), null);
         if (c) { setClienteId(c.id); setClienteNombre(c.nombre); }
         else { setClienteId("libre"); setClienteNombre(texto(d.cliente)); }
       }
@@ -665,7 +676,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
       if (texto(d.zona)) setZona(texto(d.zona));
       if (texto(d.cultivo)) setCultivo(texto(d.cultivo));
       if (texto(d.bolsero)) {
-        const e = empleados.find((x) => x.nombre.trim().toLowerCase() === texto(d.bolsero).toLowerCase());
+        const e = encontrarIdentidadOCR(texto(d.bolsero), null, empleados);
         if (e) { setEmpleadoId(e.id); setNombre(e.nombre); }
         else { setEmpleadoId("libre"); setNombre(texto(d.bolsero)); }
       }
@@ -718,7 +729,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
   };
 
   const guardar = async () => {
-    if (!user) return;
+    if (!user || guardando) return;
     if (!fecha) { toast.error("Indicá la fecha de trabajo"); return; }
     const nombreFinal = empleadoId !== "libre"
       ? (empleados.find((e) => e.id === empleadoId)?.nombre ?? nombre)
@@ -733,6 +744,9 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
 
     setGuardando(true);
     try {
+      const clienteResuelto = clienteId === "libre"
+        ? await buscarTerceroOCR("fema_clientes", clienteFinal, null)
+        : null;
       let path = imagenPath;
       if (archivo) {
         const ext = archivo.name.split(".").pop() || "jpg";
@@ -746,8 +760,8 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
       const payload = {
         user_id: user.id,
         fecha,
-        cliente_id: clienteId !== "libre" ? clienteId : null,
-        cliente_nombre: clienteFinal || null,
+        cliente_id: clienteId !== "libre" ? clienteId : clienteResuelto?.id ?? null,
+        cliente_nombre: clienteResuelto?.nombre ?? (clienteFinal || null),
         establecimiento: establecimiento.trim() || null,
         lote: lote.trim() || null,
         bolsero_empleado_id: empleadoId !== "libre" ? empleadoId : null,

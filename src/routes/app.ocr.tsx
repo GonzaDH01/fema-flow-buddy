@@ -14,8 +14,19 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ingresarCombustibleAlTanque, precioPorLitro } from "@/lib/combustible-stock";
 import { referenciaCompra } from "@/components/combustible-compras";
+import { cuitValido, digitosCuit } from "@/lib/ocr-identidad";
+import { buscarTerceroOCR, registrarTerceroOCR } from "@/lib/ocr-terceros";
 
-export const Route = createFileRoute("/app/ocr")({ component: Page });
+export const Route = createFileRoute("/app/ocr")({
+  head: () => ({ meta: [
+    { title: "OCR de comprobantes | FEMAFlow" },
+    { name: "description", content: "Lectura y validación de facturas, remitos y planillas de FEMA." },
+    { property: "og:title", content: "OCR de comprobantes | FEMAFlow" },
+    { property: "og:description", content: "Lectura y validación de facturas, remitos y planillas de FEMA." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }), component: Page,
+});
 
 /** Comprime cualquier foto (celular incluido) a JPEG liviano para el OCR. */
 async function comprimirParaOcr(file: File): Promise<{ base64: string; mimeType: "image/jpeg" }> {
@@ -183,20 +194,7 @@ const labelCat = (c: string) => {
   return c.replace(/_/g, " ");
 };
 
-const onlyDigits = (value: string | null | undefined) => value ? String(value).replace(/[^0-9]/g, "") : "";
-const cleanName = (value: string | null | undefined) => (value ?? "")
-  .normalize("NFD")
-  .replace(/[\u0300-\u036f]/g, "")
-  .replace(/\b(SA|S\.A\.|SRL|S\.R\.L\.|CUIT|IVA|RESPONSABLE|MONOTRIBUTO)\b/gi, "")
-  .replace(/[^a-z0-9]+/gi, " ")
-  .trim()
-  .toLowerCase();
-const compatibleName = (a: string | null | undefined, b: string | null | undefined) => {
-  const left = cleanName(a);
-  const right = cleanName(b);
-  if (!left || !right) return true;
-  return left === right || left.includes(right) || right.includes(left);
-};
+const onlyDigits = digitosCuit;
 
 // La empresa propia nunca puede ser proveedor (en compras) ni cliente (en ventas).
 const EMPRESA_PROPIA = /fema\s*agro/i;
@@ -264,8 +262,8 @@ function revisarOCR(r: OCRResult, kind: DocKind): Aviso[] {
   if (!r.numero) avisos.push({ campo: "Número", nivel: "warn", msg: "Sin número no se puede detectar duplicados." });
 
   const cuit = onlyDigits(cuitTercero);
-  if (!cuit) avisos.push({ campo: "CUIT", nivel: "warn", msg: "Sin CUIT no se puede vincular con la ficha existente." });
-  else if (cuit.length !== 11) avisos.push({ campo: "CUIT", nivel: "warn", msg: "El CUIT no tiene 11 dígitos." });
+  if (!cuit) avisos.push({ campo: "CUIT", nivel: "warn", msg: "Sin CUIT se buscará la ficha por similitud de nombre." });
+  else if (!cuitValido(cuit)) avisos.push({ campo: "CUIT", nivel: "error", msg: "El CUIT/CUIL no tiene un dígito verificador válido. Corregilo antes de guardar." });
 
   const suma = sumaDesglose(r);
   const dif = (r.total ?? 0) - suma;
@@ -429,9 +427,10 @@ function Page() {
 
   /** Guarda la planilla de bolsero leída en el módulo Planilla Bolsero. */
   const guardarPlanilla = async () => {
-    if (!planilla || !user) return toast.error("Sin datos o sesión");
+    if (!planilla || !user || saving) return;
     setSaving(true);
     try {
+      const cliente = await buscarTerceroOCR("fema_clientes", planilla.cliente ?? "", null);
       let imagen_path: string | null = null;
       if (b64 && mime) {
         try {
@@ -453,7 +452,8 @@ function Page() {
         .insert({
           user_id: user.id,
           fecha,
-          cliente_nombre: planilla.cliente ?? null,
+          cliente_id: cliente?.id ?? null,
+          cliente_nombre: cliente?.nombre ?? planilla.cliente ?? null,
           establecimiento: planilla.establecimiento ?? null,
           lote: planilla.lote ?? null,
           zona: planilla.zona ?? null,
@@ -671,13 +671,16 @@ function Page() {
     if (!result || !user) return toast.error("Sin datos o sesión");
     setSaving(true);
     try {
+      const nombreLeido = (remitoTipo === "venta" ? (result.receptor ?? result.emisor) : result.emisor)?.trim() || "";
+      const cuitLeido = (remitoTipo === "venta" ? (result.cuit_receptor ?? result.cuit_emisor) : result.cuit_emisor) ?? null;
+      const tercero = await buscarTerceroOCR(remitoTipo === "venta" ? "fema_clientes" : "fema_proveedores", nombreLeido, cuitLeido);
       let imagen_path: string | null = null;
       if (b64 && mime) {
         try { imagen_path = await subirImagen(); } catch { /* no bloquear el guardado */ }
       }
       const fecha = result.fecha ?? new Date().toLocaleDateString("en-CA");
-      const nombre = (remitoTipo === "venta" ? (result.receptor ?? result.emisor) : result.emisor)?.trim() || null;
-      const cuit = onlyDigits(remitoTipo === "venta" ? (result.cuit_receptor ?? result.cuit_emisor) : result.cuit_emisor) || null;
+      const nombre = tercero?.nombre ?? (nombreLeido || null);
+      const cuit = tercero?.cuit ?? (onlyDigits(cuitLeido) || null);
       const { data, error } = await supabase
         .from("fema_remitos")
         .insert({
@@ -737,7 +740,6 @@ function Page() {
         return;
       }
       const terceroCuitRaw = (kind === "compra" ? result.cuit_emisor : (result.cuit_receptor ?? result.cuit_emisor)) ?? null;
-      const terceroCuit = onlyDigits(terceroCuitRaw) || null;
 
       // Datos de contacto del tercero leídos del comprobante
       const clean = (v?: string | null) => {
@@ -767,64 +769,23 @@ function Page() {
 
       // Buscar o crear proveedor/cliente
       let terceroId: string | null = null;
-      if (terceroNombre || terceroCuit) {
+      if (terceroNombre || terceroCuitRaw) {
         const tabla = kind === "compra" ? "fema_proveedores" : "fema_clientes";
-        let existente: { id: string; nombre?: string | null; cuit?: string | null } | null = null;
-        let cuitDisponible = terceroCuit;
-        if (terceroCuit) {
-          const { data } = await supabase
-            .from(tabla)
-            .select("id,nombre,cuit")
-            .eq("cuit", terceroCuit)
-            .maybeSingle();
-          if (data && compatibleName(terceroNombre, data.nombre)) {
-            existente = data;
-          } else if (data) {
-            cuitDisponible = null;
-            toast.warning(`El CUIT leído ya pertenece a "${data.nombre}". Se guardará usando el nombre del comprobante para evitar vincularlo mal.`);
+        // Validate locally before RPC; the database repeats resolution under its lock.
+        await buscarTerceroOCR(tabla, terceroNombre ?? "", terceroCuitRaw);
+        const existente = await registrarTerceroOCR(tabla, terceroNombre ?? "", terceroCuitRaw,
+          (result.es_combustible ? "Gasoil_Combustible" : result.categoria_sugerida) ?? "Otro");
+        terceroId = existente.id;
+        // Fill only missing contact fields, never replace the official name.
+        if (Object.keys(contactoNoVacio).length) {
+          const { data: actual, error: errorLectura } = await supabase.from(tabla)
+            .select("domicilio,localidad,telefono,email,condicion_iva,iibb").eq("id", existente.id).single();
+          if (errorLectura) throw errorLectura;
+          const faltantes = Object.fromEntries(Object.entries(contactoNoVacio).filter(([k]) => !(actual as any)?.[k]));
+          if (Object.keys(faltantes).length) {
+            const { error } = await supabase.from(tabla).update(faltantes as any).eq("id", existente.id);
+            if (error) throw error;
           }
-        }
-        if (!existente && terceroNombre) {
-          const { data } = await supabase
-            .from(tabla)
-            .select("id, cuit")
-            .ilike("nombre", terceroNombre)
-            .maybeSingle();
-          if (data) {
-            existente = { id: data.id };
-            // si no tenía CUIT y ahora lo tenemos, lo completamos
-            if (cuitDisponible && !data.cuit) {
-              await supabase.from(tabla).update({ cuit: cuitDisponible }).eq("id", data.id);
-            }
-          }
-        }
-        if (existente?.id) {
-          terceroId = existente.id;
-          // Completar solo los campos que estén vacíos en el registro existente
-          if (Object.keys(contactoNoVacio).length) {
-            const { data: actual } = await supabase
-              .from(tabla)
-              .select("domicilio,localidad,telefono,email,condicion_iva,iibb")
-              .eq("id", existente.id)
-              .maybeSingle();
-            const faltantes = Object.fromEntries(
-              Object.entries(contactoNoVacio).filter(([k]) => !(actual as any)?.[k]),
-            );
-            if (Object.keys(faltantes).length) {
-              await supabase.from(tabla).update(faltantes as any).eq("id", existente.id);
-            }
-          }
-        } else {
-          const nuevo: any = { user_id: user.id, nombre: terceroNombre ?? `CUIT ${terceroCuit}`, cuit: cuitDisponible, ...contactoNoVacio };
-          if (kind === "compra") nuevo.categoria = (result.es_combustible ? "Gasoil_Combustible" : (result.categoria_sugerida as any)) ?? "Otro";
-          const { data: creado, error: errC } = await supabase
-            .from(tabla)
-            .insert(nuevo)
-            .select("id")
-            .single();
-          if (errC) throw errC;
-          terceroId = creado?.id ?? null;
-          toast.message(`${kind === "compra" ? "Proveedor" : "Cliente"} "${nuevo.nombre}" creado${terceroCuit ? ` (CUIT ${terceroCuit})` : ""}`);
         }
       }
 

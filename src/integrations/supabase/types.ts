@@ -4273,6 +4273,17 @@ export type Database = {
         }
         Returns: Json
       }
+      fema_ocr_nombre: { Args: { _nombre: string }; Returns: string }
+      fema_ocr_resolver_tercero: {
+        Args: {
+          _categoria?: string
+          _cuit?: string
+          _nombre: string
+          _tabla: string
+        }
+        Returns: Json
+      }
+      fema_ocr_similitud: { Args: { _a: string; _b: string }; Returns: number }
       fema_periodo_cerrado: { Args: { _fecha: string }; Returns: boolean }
       fema_reconciliar_factura: {
         Args: { _factura_id: string; _tipo: string }

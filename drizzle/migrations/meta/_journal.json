@@ -113,6 +113,20 @@
       "when": 1796848371874,
       "tag": "0015_endurecer_permisos_finanzas_planillas",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797170748511,
+      "tag": "0016_ocr_identidad_cuit_unico",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797170889675,
+      "tag": "0017_ocr_alta_tercero_atomica",
+      "breakpoints": true
     }
   ]
 }
