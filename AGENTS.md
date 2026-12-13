@@ -5,7 +5,7 @@
 - New employee orders use tipo_pago="pago", debit only, and never create mirror loans; legacy salary records and mirror advances remain supported. Why: all new deliveries are direct payments.
 - Employee summaries and detail use empleados-saldo.ts, adding attendance outside legacy salary periods. Why: earned work must update both tabs without double-counting old salaries.
 - Employee hectare rates are editable in the payment tab; pastures uses half the maize rate. Why: one base tariff prevents independent rates drifting apart.
-- Planilla hectare earnings use fema_liquidacion_ha snapshots posted by fema_liquidar_ha_planilla; the database freezes linked rows and deduplicates employee/planilla. Why: later tariff changes and retries must not rewrite or duplicate historical earnings.
+- Planilla hectare earnings use fema_liquidacion_ha snapshots posted atomically by the confirmation trigger; the database freezes linked rows and deduplicates employee/planilla. Why: later tariff changes and retries must not rewrite or duplicate historical earnings.
 - Digital planilla hectares live on fema_planillas_bolsero; confirmation is restricted to the verified Franco account ID in UI and database triggers, and confirmed quantities are immutable. Why: a client-side restriction alone cannot secure the owner's confirmation.
 - Both employee balance tabs read linked hectare snapshots through empleados-saldo.ts, without creating payments or cash entries. Why: earning hectares and delivering money are separate operations; legacy unlinked rows remain accounted through their original payments.
 - Employee-positive balances use text-empleado-favor and negative balances text-destructive. Why: green means FEMA owes, including dark theme.

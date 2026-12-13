@@ -155,6 +155,20 @@
       "when": 1797176161462,
       "tag": "0021_confirmar_hectareas_participantes",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797176478096,
+      "tag": "0022_hectareas_sin_pago_obligatorio",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797176499451,
+      "tag": "0023_verificar_confirmacion_hectareas",
+      "breakpoints": true
     }
   ]
 }

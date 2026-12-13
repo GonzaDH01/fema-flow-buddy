@@ -1,0 +1,2 @@
+ALTER TABLE public.fema_liquidacion_ha ALTER COLUMN pago_id DROP NOT NULL;
+COMMENT ON COLUMN public.fema_liquidacion_ha.pago_id IS 'Optional legacy payment link; confirmed planilla hectare earnings are posted independently of payments.';

@@ -478,10 +478,10 @@ function Page() {
                           <span className="px-2 text-xs text-muted-foreground">{p.hectareas_confirmadas_at ? "Ha confirmadas" : "Facturada"}</span>
                         ) : (
                           <>
-                            <Button variant="ghost" size="icon" onClick={() => { setEdit(p); setOpen(true); }}>
+                            <Button variant="ghost" size="icon" aria-label={`Editar planilla ${p.id}`} onClick={() => { setEdit(p); setOpen(true); }}>
                               <Pencil className="h-4 w-4" />
                             </Button>
-                            <Button variant="ghost" size="icon" onClick={() => eliminar(p)}>
+                            <Button variant="ghost" size="icon" aria-label={`Eliminar planilla ${p.id}`} onClick={() => eliminar(p)}>
                               <Trash2 className="h-4 w-4 text-destructive" />
                             </Button>
                           </>

@@ -2187,7 +2187,7 @@ export type Database = {
           hectareas: number
           id: string
           importe: number
-          pago_id: string
+          pago_id: string | null
           planilla_id: string | null
           updated_at: string
           user_id: string
@@ -2205,7 +2205,7 @@ export type Database = {
           hectareas?: number
           id?: string
           importe?: number
-          pago_id: string
+          pago_id?: string | null
           planilla_id?: string | null
           updated_at?: string
           user_id: string
@@ -2222,7 +2222,7 @@ export type Database = {
           hectareas?: number
           id?: string
           importe?: number
-          pago_id?: string
+          pago_id?: string | null
           planilla_id?: string | null
           updated_at?: string
           user_id?: string
@@ -4338,7 +4338,7 @@ export type Database = {
           hectareas: number
           id: string
           importe: number
-          pago_id: string
+          pago_id: string | null
           planilla_id: string | null
           updated_at: string
           user_id: string
