@@ -149,7 +149,7 @@ type Planilla = {
   zona: string | null; cultivo: string | null; imagen_path: string | null; observaciones: string | null;
   bolsas: number[] | null; total_viajes: number; total_metros: number; anio: number | null; mes: number | null;
   estado?: string | null; factura_venta_id?: string | null;
-  hectareas: number | null; hectareas_confirmadas_at: string | null;
+  hectareas: number | null; hectareas_confirmadas_at: string | null; picador_empleado_id: string | null;
 };
 type PlanillaEquipo = {
   id: string; planilla_id: string; equipo_id: string | null; activo_id: string | null; equipo_nombre: string;
@@ -474,8 +474,8 @@ function Page() {
                         <Button variant="ghost" size="icon" title="Imprimir" onClick={() => imprimirConEquipos(p)}>
                           <Printer className="h-4 w-4" />
                         </Button>
-                        {p.estado === "Facturado" && !esAdmin ? (
-                          <span className="px-2 text-xs text-muted-foreground">Facturada</span>
+                        {p.hectareas_confirmadas_at || (p.estado === "Facturado" && !esAdmin) ? (
+                          <span className="px-2 text-xs text-muted-foreground">{p.hectareas_confirmadas_at ? "Ha confirmadas" : "Facturada"}</span>
                         ) : (
                           <>
                             <Button variant="ghost" size="icon" onClick={() => { setEdit(p); setOpen(true); }}>
@@ -539,6 +539,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
   const [establecimiento, setEstablecimiento] = useState("");
   const [lote, setLote] = useState("");
   const [empleadoId, setEmpleadoId] = useState("libre");
+  const [picadorId, setPicadorId] = useState("ninguno");
   const [nombre, setNombre] = useState("");
   const [zona, setZona] = useState("");
   const [cultivo, setCultivo] = useState("");
@@ -574,6 +575,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
       setEstablecimiento(planilla.establecimiento ?? "");
       setLote(planilla.lote ?? "");
       setEmpleadoId(planilla.bolsero_empleado_id ?? "libre");
+      setPicadorId(planilla.picador_empleado_id ?? "ninguno");
       setNombre(planilla.bolsero_nombre ?? "");
       setZona(planilla.zona ?? "");
       setCultivo(planilla.cultivo ?? "");
@@ -605,6 +607,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
       setClienteId("libre"); setClienteNombre("");
       setEstablecimiento(""); setLote("");
       setEmpleadoId("libre"); setNombre("");
+      setPicadorId(empleados.find(e => e.activo && e.id === "3d567eb7-5a64-4e68-a5f0-a73f22465386")?.id ?? "ninguno");
       setZona(""); setCultivo(""); setObservaciones("");
       setImagenPath(null);
       setBolsas(Array(CANT_BOLSAS).fill(""));
@@ -743,7 +746,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
       ? (clientes.find((c) => c.id === clienteId)?.nombre ?? clienteNombre)
       : clienteNombre.trim();
 
-    const filasPropias = propios.filter((f) => f.equipo_nombre.trim() && (f.viajes > 0 || Number(f.metros) > 0));
+    const filasPropias = propios.filter((f) => f.equipo_nombre.trim() && (f.va || f.viajes > 0 || Number(f.metros) > 0));
     const filasTerceros = terceros.filter((f) => f.equipo_nombre.trim());
 
     setGuardando(true);
@@ -769,6 +772,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
         establecimiento: establecimiento.trim() || null,
         lote: lote.trim() || null,
         bolsero_empleado_id: empleadoId !== "libre" ? empleadoId : null,
+        picador_empleado_id: picadorId !== "ninguno" ? picadorId : null,
         bolsero_nombre: nombreFinal,
         zona: zona.trim() || null,
         cultivo: cultivo.trim() || null,
@@ -801,6 +805,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
         activo_id: f.ref || null, equipo_id: null,
         equipo_nombre: f.equipo_nombre.trim(),
         chofer: f.chofer.trim() || null, dominio: f.dominio.trim() || null,
+        chofer_empleado_id: empleados.find(e => e.nombre === f.chofer)?.id ?? null,
         es_tercero: false, viajes: Number(f.viajes) || 0, metros_bolsa: Number(f.metros) || 0, orden: i,
       }));
       for (let i = 0; i < filasTerceros.length; i++) {
@@ -899,6 +904,12 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
                       </SelectContent>
                     </Select>,
               )}
+              {campo("Operador de picadora",
+                <Select value={picadorId} onValueChange={setPicadorId}>
+                  <SelectTrigger aria-label="Operador de picadora" className="h-8"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="ninguno">Seleccionar empleado</SelectItem>{empleados.filter(e => e.activo || e.id === picadorId).map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}</SelectContent>
+                </Select>,
+              )}
               {campo("Lote", <Input value={lote} onChange={(e) => setLote(e.target.value)} className={inputPlanilla} />)}
               {campo("Zona / Loc.", <Input value={zona} onChange={(e) => setZona(e.target.value)} className={inputPlanilla} />)}
               {campo("Cultivo", <Input value={cultivo} onChange={(e) => setCultivo(e.target.value)} className={inputPlanilla} placeholder="Ej: Maíz" />)}
@@ -949,7 +960,7 @@ function PlanillaDialog({ open, onOpenChange, planilla, equiposIniciales, emplea
                     {f.equipo_nombre}
                   </label>
                   <div className="space-y-1">
-                    <Input list="choferes-planilla" value={f.chofer} onFocus={(e) => e.currentTarget.select()} onChange={(e) => setFila(propios, setPropios, i, "chofer", e.target.value)} className="h-8" placeholder="Chofer / reemplazo" title="Elegí el empleado de la lista (o el reemplazo si faltó el habitual)" />
+                    <Select value={empleados.find(e => e.nombre === f.chofer)?.id ?? "sin-asignar"} onValueChange={id => setFila(propios, setPropios, i, "chofer", empleados.find(e => e.id === id)?.nombre ?? "")}><SelectTrigger aria-label={`Empleado conductor de ${f.equipo_nombre}`} className="h-8"><SelectValue placeholder="Seleccionar empleado" /></SelectTrigger><SelectContent><SelectItem value="sin-asignar">{f.chofer || "Seleccionar empleado"}</SelectItem>{empleados.map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}</SelectContent></Select>
                     <Input value={f.dominio} onChange={(e) => setFila(propios, setPropios, i, "dominio", e.target.value)} className="h-7 text-xs" placeholder="Dominio" />
                   </div>
                   <ConteoViajes valor={f.viajes} onChange={(v) => setFila(propios, setPropios, i, "viajes", v)} />

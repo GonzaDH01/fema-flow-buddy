@@ -1,96 +1,54 @@
-import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useRef, useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Lock, LockOpen } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
-import { tarifaHectarea } from '@/lib/empleados-tarifa-ha';
-import { formatPesos, formatFecha } from '@/lib/format';
+import { useAuth } from '@/lib/auth-context';
+import { cantidadHectareas, puedeConfirmarHectareas } from '@/lib/planilla-hectareas';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 
-/** Digital-only confirmation and posting: never sends mail or creates a cash payment. */
-export function PlanillaHectareas({ planilla }: { planilla: { id: string; fecha: string; bolsero_empleado_id: string | null; cultivo: string | null; cliente_nombre: string | null } }) {
+/** Confirmation and all participant earnings commit together; never creates cash payments. */
+export function PlanillaHectareas({ planilla }: { planilla: { id: string; hectareas: number | null; hectareas_confirmadas_at: string | null } }) {
+  const { user } = useAuth();
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
-  const [empleado, setEmpleado] = useState(planilla.bolsero_empleado_id ?? '');
-  const [categoria, setCategoria] = useState<'maiz_sorgo' | 'pasturas'>(/ma[ií]z|sorgo/i.test(planilla.cultivo ?? '') ? 'maiz_sorgo' : 'pasturas');
-  const [ha, setHa] = useState('');
-  const [fecha, setFecha] = useState(new Date().toLocaleDateString('en-CA'));
-  const [confirmacion, setConfirmacion] = useState('');
-  const [guardando, setGuardando] = useState(false);
-  const empleados = useQuery({ queryKey: ['fema_empleados_ha'], enabled: open, queryFn: async () => {
-    const { data, error } = await supabase.from('fema_empleados').select('id,nombre,valor_hectarea').order('nombre');
-    if (error) throw error;
-    return data ?? [];
-  }});
-  const liquidaciones = useQuery({ queryKey: ['fema_liquidacion_ha', 'planillas'], queryFn: async () => {
-    const { data, error } = await supabase.from('fema_liquidacion_ha').select('id,planilla_id,empleado_id,fecha,hectareas,valor_ha,importe,categoria,confirmacion_mail').not('planilla_id', 'is', null);
-    if (error) throw error;
-    return data ?? [];
-  }});
-  const propias = (liquidaciones.data ?? []).filter(l => l.planilla_id === planilla.id);
-  const previa = propias.find(l => l.empleado_id === empleado);
-  const seleccionado = empleados.data?.find(e => e.id === empleado);
-  const tarifa = tarifaHectarea(Number(seleccionado?.valor_hectarea ?? 0), categoria);
-  const hectareas = Number(ha.replace(',', '.'));
-  const total = Math.round(hectareas * tarifa * 100) / 100;
-  const guardar = async () => {
-    if (guardando || previa) return;
-    if (!empleado || !fecha || !confirmacion.trim() || !Number.isFinite(hectareas) || hectareas <= 0 || tarifa <= 0) {
-      toast.error('Complete empleado, fecha, hectáreas positivas, tarifa en la ficha y referencia del mail de confirmación.');
-      return;
-    }
-    setGuardando(true);
-    try {
-      const { error } = await supabase.rpc('fema_liquidar_ha_planilla', { _planilla: planilla.id, _empleado: empleado, _hectareas: hectareas, _categoria: categoria, _fecha: fecha, _confirmacion: confirmacion.trim() });
-      if (error) throw error;
-      await qc.invalidateQueries({ queryKey: ['fema_liquidacion_ha'] });
-      toast.success('Hectáreas liquidadas al Haber con tarifa e importe histórico fijo.');
-      setOpen(false);
-    } catch (error) { toast.error(error instanceof Error ? error.message : 'No se pudo registrar la liquidación.'); }
-    finally { setGuardando(false); }
+  const [cantidad, setCantidad] = useState(String(planilla.hectareas ?? ''));
+  const ocupado = useRef(false);
+  const cerrada = !!planilla.hectareas_confirmadas_at;
+  const autorizado = puedeConfirmarHectareas(user?.id);
+  useEffect(() => { setCantidad(String(planilla.hectareas ?? '')); }, [planilla.hectareas]);
+  const guardar = useMutation({
+    mutationFn: async ({ confirmar }: { confirmar: boolean }) => {
+      const hectareas = cantidadHectareas(cantidad);
+      if (confirmar && (!autorizado || hectareas === null || hectareas <= 0)) throw new Error('Solo Franco puede confirmar una cantidad positiva de hectáreas.');
+      const { data, error } = await supabase.from('fema_planillas_bolsero').update({
+        hectareas,
+        ...(confirmar ? { hectareas_confirmadas_at: new Date().toISOString(), hectareas_confirmadas_por: user!.id } : {}),
+      }).eq('id', planilla.id).is('hectareas_confirmadas_at', null).select('id').single();
+      if (error) throw new Error(error.message);
+      if (!data) throw new Error('La planilla cambió; vuelva a cargarla antes de guardar.');
+    },
+    onSuccess: async (_, { confirmar }) => {
+      await Promise.all(['fema_planillas', 'fema_planillas_bolsero', 'fema_planillas_facturas', 'fema_liquidacion_ha'].map(key => qc.invalidateQueries({ queryKey: [key] })));
+      if (confirmar) toast.success('Hectáreas confirmadas y acreditadas a los participantes de FEMA.');
+    },
+    onError: (error) => toast.error(error.message),
+    onSettled: () => { ocupado.current = false; },
+  });
+  const enviar = (confirmar: boolean) => {
+    if (cerrada || ocupado.current) return;
+    if (!confirmar && cantidad === String(planilla.hectareas ?? '')) return;
+    ocupado.current = true;
+    guardar.mutate({ confirmar });
   };
-  return <>
-    <Button size="sm" variant="outline" onClick={() => setOpen(true)}>{propias.length ? 'Hectáreas liquidadas' : 'Liquidar hectáreas'}</Button>
-    <Dialog open={open} onOpenChange={v => { if (!guardando) setOpen(v); }}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto">
-        <DialogHeader><DialogTitle>Hectáreas de planilla bolsero</DialogTitle></DialogHeader>
-        <p className="text-sm">{planilla.cliente_nombre ?? 'Planilla'} · {formatFecha(planilla.fecha)} · {planilla.cultivo ?? 'Sin cultivo'}</p>
-        <p className="text-xs text-muted-foreground">Solo datos digitales: cargue las hectáreas confirmadas por el dueño por mail. No se extraen del papel ni del OCR. Esta ventana no envía correos.</p>
-        {liquidaciones.error || empleados.error ? <p role="alert">No se pudieron cargar las liquidaciones o las tarifas. Cierre y vuelva a intentar.</p> : null}
-        <div className="space-y-1.5">
-          <Label htmlFor={`ha-empleado-${planilla.id}`}>Empleado a acreditar</Label>
-          <Select value={empleado} onValueChange={setEmpleado} disabled={guardando}>
-            <SelectTrigger id={`ha-empleado-${planilla.id}`}><SelectValue placeholder="Elegir empleado" /></SelectTrigger>
-            <SelectContent>{(empleados.data ?? []).map(e => <SelectItem key={e.id} value={e.id}>{e.nombre}</SelectItem>)}</SelectContent>
-          </Select>
-        </div>
-        {previa ? <div className="rounded-md border p-3 space-y-2">
-          <p className="font-semibold">Liquidación histórica fija</p>
-          <p>{formatFecha(previa.fecha)} · {previa.hectareas} ha × {formatPesos(previa.valor_ha)} = {formatPesos(previa.importe)}</p>
-          <p className="text-sm">{previa.categoria === 'pasturas' ? 'Pasturas / Alfalfa' : 'Maíz / Sorgo'} · {previa.confirmacion_mail}</p>
-          <p className="text-xs text-muted-foreground">Ya acreditada en Cuenta Corriente. Cambiar la tarifa del empleado no modifica este importe.</p>
-        </div> : <>
-          <div className="space-y-1.5">
-            <Label htmlFor={`ha-categoria-${planilla.id}`}>Categoría</Label>
-            <Select value={categoria} onValueChange={v => setCategoria(v === 'pasturas' ? 'pasturas' : 'maiz_sorgo')} disabled={guardando}>
-              <SelectTrigger id={`ha-categoria-${planilla.id}`}><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="maiz_sorgo">Maíz / Sorgo</SelectItem><SelectItem value="pasturas">Pasturas / Alfalfa (50%)</SelectItem></SelectContent>
-            </Select>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div><Label htmlFor={`ha-fecha-${planilla.id}`}>Fecha de liquidación</Label><Input id={`ha-fecha-${planilla.id}`} type="date" value={fecha} onChange={e => setFecha(e.target.value)} disabled={guardando} /></div>
-            <div><Label htmlFor={`ha-cantidad-${planilla.id}`}>Hectáreas confirmadas</Label><Input id={`ha-cantidad-${planilla.id}`} type="number" min="0.01" step="0.01" value={ha} onChange={e => setHa(e.target.value)} disabled={guardando} /></div>
-          </div>
-          <div><Label htmlFor={`ha-mail-${planilla.id}`}>Referencia del mail de confirmación</Label><Input id={`ha-mail-${planilla.id}`} value={confirmacion} onChange={e => setConfirmacion(e.target.value)} placeholder="Remitente, fecha o asunto del mail recibido" disabled={guardando} /></div>
-          <p>Tarifa: {formatPesos(tarifa)} / ha · Haber: <strong className="text-empleado-favor">{formatPesos(Number.isFinite(total) ? total : 0)}</strong></p>
-          {seleccionado && tarifa <= 0 ? <p className="text-sm text-destructive">Configure la tarifa en Personal → Ficha → Forma de pago.</p> : null}
-          <p className="text-xs text-muted-foreground">Al liquidar quedan fijados hectáreas, tarifa e importe. No genera un pago ni un movimiento de caja.</p>
-        </>}
-        <DialogFooter><Button variant="outline" onClick={() => setOpen(false)} disabled={guardando}>Cerrar</Button>{!previa && <Button onClick={guardar} disabled={guardando || empleados.isPending || liquidaciones.isPending || !!empleados.error || !!liquidaciones.error}>{guardando ? 'Liquidando…' : 'Liquidar al Haber'}</Button>}</DialogFooter>
-      </DialogContent>
-    </Dialog>
-  </>;
+  return <div className="flex items-center justify-end gap-1">
+    <Input aria-label={`Hectáreas de planilla ${planilla.id}`} inputMode="decimal" className="h-8 w-24 text-right" value={cantidad}
+      disabled={cerrada || guardar.isPending} onChange={e => setCantidad(e.target.value)} onBlur={() => enviar(false)}
+      onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+    <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0" aria-label={cerrada ? 'Hectáreas confirmadas' : 'Confirmar hectáreas'}
+      title={cerrada ? 'Hectáreas e importes históricos confirmados' : autorizado ? 'Confirmar y acreditar a todos los participantes de FEMA' : 'Solo Franco Lione puede cerrar el candado'}
+      disabled={cerrada || !autorizado || guardar.isPending} onMouseDown={e => e.preventDefault()} onClick={() => enviar(true)}>
+      {cerrada ? <Lock className="size-4 text-empleado-favor" /> : <LockOpen className="size-4" />}
+    </Button>
+  </div>;
 }

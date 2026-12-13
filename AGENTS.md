@@ -12,3 +12,6 @@
 - Linking employee payments to an ARCA invoice from cuenta corriente imputes each payment's own amount (`imputarPagoAFactura`), never the whole balance. Why: several payments must add up to one invoice.
 - OCR identity rules live in ocr-identidad.ts and catalog reads in ocr-terceros.ts; both OCR and Planilla Bolsero use them. Why: checksum validation, CUIT-first identity and unambiguous name matching must agree across entry paths.
 - OCR never overwrites an existing official name; conflicting CUITs and ambiguous matches stop saving. The invoker-rights fema_ocr_resolver_tercero RPC serializes OCR creation and repeats matching; normalized CUIT unique indexes also protect other writers. Why: spelling corrections must not merge different fiscal identities.
+
+- Planilla lock confirmation atomically posts all distinct FEMA participants (bolsero, selected picador, own-equipment drivers), using individual employee rates; never infer participation from current equipment ownership. Why: actual participants, not roles or catalog defaults, earn the hectares.
+- Own-equipment employee selectors persist driver IDs; unidentified legacy names must be linked before confirmation. Why: ambiguous names must not credit the wrong employee.

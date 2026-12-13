@@ -2699,6 +2699,7 @@ export type Database = {
         Row: {
           activo_id: string | null
           chofer: string | null
+          chofer_empleado_id: string | null
           created_at: string
           dominio: string | null
           equipo_id: string | null
@@ -2717,6 +2718,7 @@ export type Database = {
         Insert: {
           activo_id?: string | null
           chofer?: string | null
+          chofer_empleado_id?: string | null
           created_at?: string
           dominio?: string | null
           equipo_id?: string | null
@@ -2734,6 +2736,7 @@ export type Database = {
         Update: {
           activo_id?: string | null
           chofer?: string | null
+          chofer_empleado_id?: string | null
           created_at?: string
           dominio?: string | null
           equipo_id?: string | null
@@ -2754,6 +2757,13 @@ export type Database = {
             columns: ["activo_id"]
             isOneToOne: false
             referencedRelation: "fema_activos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fema_planilla_equipos_chofer_empleado_id_fkey"
+            columns: ["chofer_empleado_id"]
+            isOneToOne: false
+            referencedRelation: "fema_empleados"
             referencedColumns: ["id"]
           },
           {
@@ -2794,6 +2804,7 @@ export type Database = {
           lote: string | null
           mes: number | null
           observaciones: string | null
+          picador_empleado_id: string | null
           total_metros: number
           total_viajes: number
           updated_at: string
@@ -2822,6 +2833,7 @@ export type Database = {
           lote?: string | null
           mes?: number | null
           observaciones?: string | null
+          picador_empleado_id?: string | null
           total_metros?: number
           total_viajes?: number
           updated_at?: string
@@ -2849,6 +2861,7 @@ export type Database = {
           lote?: string | null
           mes?: number | null
           observaciones?: string | null
+          picador_empleado_id?: string | null
           total_metros?: number
           total_viajes?: number
           updated_at?: string
@@ -2883,6 +2896,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "fema_v_saldos_venta"
             referencedColumns: ["factura_id"]
+          },
+          {
+            foreignKeyName: "fema_planillas_bolsero_picador_empleado_id_fkey"
+            columns: ["picador_empleado_id"]
+            isOneToOne: false
+            referencedRelation: "fema_empleados"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -4281,6 +4301,13 @@ export type Database = {
       fema_guard_registrar_pago: {
         Args: Record<PropertyKey, never>
         Returns: undefined
+      }
+      fema_ha_empleado_nombre: { Args: { _nombre: string }; Returns: string }
+      fema_ha_participantes: {
+        Args: { _planilla: string }
+        Returns: {
+          empleado_id: string
+        }[]
       }
       fema_impactar_caja: {
         Args: {

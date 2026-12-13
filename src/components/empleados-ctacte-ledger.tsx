@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { NuevoPagoDialog } from "@/components/empleados-pagos";
 import { NuevoPrestamoDialog, CobroPrestamoDialog, type Prestamo } from "@/components/empleados-prestamos";
 import { FacturasEmpleadoPanel } from "@/components/empleados-ctacte-facturas";
-import { LiquidarHectareasDialog } from "@/components/empleados-hectareas";
 import { supabase } from "@/integrations/supabase/client";
 import { formatPesos, formatFecha } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -258,7 +257,6 @@ function ResumenCtaCte({ empleados, prestamos, movs, onElegir }: {
                 <Input className="w-56 pl-8" placeholder="Buscar empleado..." value={buscar} onChange={(e) => setBuscar(e.target.value)} />
               </div>
               <label className="flex items-center gap-1 text-sm"><input type="checkbox" checked={verInactivos} onChange={(e) => setVerInactivos(e.target.checked)} />Inactivos</label>
-              <LiquidarHectareasDialog />
             </div>
           </div>
           <p className="text-xs text-muted-foreground">Saldo neto positivo: FEMA le debe al empleado. Negativo: el empleado adeuda a FEMA. Tocá un empleado para abrir su cuenta corriente.</p>

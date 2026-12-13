@@ -148,6 +148,13 @@
       "when": 1797174796221,
       "tag": "0020_hectareas_digitales_planilla",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797176161462,
+      "tag": "0021_confirmar_hectareas_participantes",
+      "breakpoints": true
     }
   ]
 }
