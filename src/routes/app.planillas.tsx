@@ -14,9 +14,9 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Pencil, Trash2, ImagePlus, X, Printer } from "lucide-react";
+import { Plus, Pencil, Trash2, ImagePlus, X, Printer, Eye } from "lucide-react";
 import { imprimirPlanilla } from "@/lib/planilla-print";
 import { LiquidadorTerceros } from "@/components/liquidador-terceros";
 import { nombreClientePlanilla, nombreEmpleadoPlanilla, resolverBolseroPlanilla, tituloPlanilla } from "@/lib/planilla-identidad";
@@ -216,6 +216,9 @@ function Page() {
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<Planilla | null>(null);
   const [busqueda, setBusqueda] = useState("");
+  const [visor, setVisor] = useState<Planilla | null>(null);
+  const [visorUrl, setVisorUrl] = useState<string | null>(null);
+  const [visorCargando, setVisorCargando] = useState(false);
 
   const planillasQ = useQuery({
     queryKey: ["fema_planillas", year], enabled: !!user,
@@ -332,6 +335,27 @@ function Page() {
 
   const imprimirConEquipos = (p: Planilla) =>
     imprimirPlanilla({ ...p, equipos: (porPlanilla[p.id] ?? []).map((e) => ({ ...e })) });
+
+  /** Abre la foto de la planilla sin tener que entrar al formulario de edición. */
+  useEffect(() => {
+    const path = visor?.imagen_path;
+    if (!path) { setVisorUrl(null); setVisorCargando(false); return; }
+    let cancelado = false;
+    setVisorCargando(true);
+    setVisorUrl(null);
+    void (async () => {
+      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(path, 600);
+      if (cancelado) return;
+      if (error || !data?.signedUrl) {
+        toast.error("No se pudo abrir la foto de esta planilla");
+        setVisorCargando(false);
+        return;
+      }
+      setVisorUrl(data.signedUrl);
+      setVisorCargando(false);
+    })();
+    return () => { cancelado = true; };
+  }, [visor]);
 
   const tablaResumen = (titulo: string, filas: ResumenEquipo[], vacio: string) => (
     <Card><CardContent className="p-0 overflow-x-auto">
@@ -468,6 +492,11 @@ function Page() {
                     <TableCell className="text-right">{formatNumero(p.total_metros, 0)}</TableCell>
                     <TableCell>
                       <div className="flex justify-end gap-1">
+                        {p.imagen_path && (
+                          <Button variant="ghost" size="icon" title="Ver foto" aria-label={`Ver foto de la planilla del ${formatFecha(p.fecha)}`} onClick={() => setVisor(p)}>
+                            <Eye className="h-4 w-4" />
+                          </Button>
+                        )}
                         <Button variant="ghost" size="icon" title="Imprimir" onClick={() => imprimirConEquipos(p)}>
                           <Printer className="h-4 w-4" />
                         </Button>
@@ -512,6 +541,51 @@ function Page() {
         terceros={equiposQ.data ?? []}
         clientes={clientesQ.data ?? []}
       />
+
+      {/* Visor rápido de la foto cargada, sin abrir el formulario */}
+      <Dialog open={!!visor} onOpenChange={(v) => { if (!v) setVisor(null); }}>
+        <DialogContent className="max-w-5xl">
+          <DialogHeader>
+            <DialogTitle className="text-base">
+              {visor ? `${formatFecha(visor.fecha)} — ${tituloPlanilla(visor.cliente_nombre ?? "") || "Sin cliente"}` : ""}
+            </DialogTitle>
+            <DialogDescription className="text-xs">
+              {visor
+                ? [tituloPlanilla(visor.zona ?? ""), tituloPlanilla(visor.cultivo ?? ""), nombreEmpleadoPlanilla(visor.bolsero_nombre ?? "")]
+                    .filter(Boolean)
+                    .join(" · ") || "Foto de la planilla"
+                : ""}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="rounded-md border bg-muted/40 p-2">
+            {visorCargando && (
+              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">Cargando la foto...</div>
+            )}
+            {!visorCargando && visorUrl && (
+              <img
+                src={visorUrl}
+                alt="Foto de la planilla de trabajo"
+                className="mx-auto max-h-[68vh] w-full object-contain"
+              />
+            )}
+            {!visorCargando && !visorUrl && (
+              <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">
+                No se pudo cargar la foto de esta planilla.
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => visor && imprimirConEquipos(visor)} disabled={!visor}>
+              <Printer className="mr-2 h-4 w-4" /> Imprimir
+            </Button>
+            <Button variant="outline" onClick={() => visorUrl && window.open(visorUrl, "_blank")} disabled={!visorUrl}>
+              Abrir en otra pestaña
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
