@@ -1,9 +1,11 @@
 import { writePrintHTML } from "@/lib/fema-doc";
+import DOMPurify from "dompurify";
+import { datosPresupuestoDuplicado, itemsPresupuestoDuplicado } from "@/lib/presupuesto-duplicar";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Trash2, Pencil, Printer, Eye, FileDown, FileText, Search, X, Settings2, Lock } from "lucide-react";
+import { Copy, Plus, Trash2, Pencil, Printer, Eye, FileDown, FileText, Search, X, Settings2, Lock } from "lucide-react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import * as XLSX from "xlsx";
@@ -32,10 +34,20 @@ import {
 import {
   femaLogoUrl, femaWatermarkUrl, absoluteAssetUrl,
   FemaDocHeader, FemaClientBox, FemaWatermark,
-  femaPrintCSS, femaHeaderHTML, femaClientHTML, femaWatermarkHTML,
+  femaPrintCSS, femaHeaderHTML, femaClientHTML, femaWatermarkHTML, femaPdfOptions,
 } from "@/lib/fema-doc";
 
-export const Route = createFileRoute("/app/presupuestos")({ component: Page });
+export const Route = createFileRoute("/app/presupuestos")({
+  component: Page,
+  head: () => ({ meta: [
+    { title: "Presupuestos | FEMAFlow" },
+    { name: "description", content: "Emisión, duplicación y seguimiento de presupuestos de FEMA." },
+    { property: "og:title", content: "Presupuestos | FEMAFlow" },
+    { property: "og:description", content: "Emisión, duplicación y seguimiento de presupuestos de FEMA." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+  ] }),
+});
 
 type Estado = "Pendiente" | "Aprobado" | "Facturado" | "Anulado";
 const ESTADOS: Estado[] = ["Pendiente", "Aprobado", "Facturado", "Anulado"];
@@ -102,6 +114,10 @@ function Page() {
   const qc = useQueryClient();
   const [tab, setTab] = useState<"listado" | "nuevo">("listado");
   const [editing, setEditing] = useState<Presupuesto | null>(null);
+  const [duplicateSource, setDuplicateSource] = useState<Presupuesto | null>(null);
+  const [duplicateClient, setDuplicateClient] = useState("");
+  const [duplicating, setDuplicating] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [filter, setFilter] = useState("");
   const [preview, setPreview] = useState<{ p: Presupuesto; html: string } | null>(null);
   const openPreview = async (p: Presupuesto) => {
@@ -139,8 +155,27 @@ function Page() {
     return nums.sort().reverse()[0] ?? null;
   }, [presupuestos]);
 
-  const handleNuevo = () => { setEditing(null); setTab("nuevo"); };
-  const handleEdit = (p: Presupuesto) => { setEditing(p); setTab("nuevo"); };
+  const handleNuevo = () => { setEditing(null); setDuplicating(false); setTab("nuevo"); };
+  const handleEdit = (p: Presupuesto) => { setEditing(p); setDuplicating(false); setTab("nuevo"); };
+  const openDuplicate = (p: Presupuesto) => { setDuplicateSource(p); setDuplicateClient(""); };
+  const prepareDuplicate = () => {
+    const cliente = clientes?.find((c) => c.id === duplicateClient);
+    if (!duplicateSource || !cliente) return;
+    const today = new Date().toLocaleDateString("en-CA");
+    const vencimiento = new Date();
+    vencimiento.setDate(vencimiento.getDate() + 7);
+    setEditing(datosPresupuestoDuplicado(duplicateSource, cliente, nextNumero(lastNumero), today, vencimiento.toLocaleDateString("en-CA")));
+    setDuplicating(true);
+    setDuplicateSource(null);
+    setPreview(null);
+    setTab("nuevo");
+  };
+  const download = async (p: Presupuesto) => {
+    setDownloading(true);
+    try { await descargarPresupuesto(p.id); }
+    catch { toast.error("No se pudo descargar el PDF. Podés intentar otra vez o usar Imprimir / PDF."); }
+    finally { setDownloading(false); }
+  };
 
   const onDelete = async (p: Presupuesto) => {
     await supabase.from("fema_presupuestos").delete().eq("id", p.id);
@@ -175,7 +210,7 @@ function Page() {
       <Tabs value={tab} onValueChange={(v) => setTab(v as any)}>
         <TabsList>
           <TabsTrigger value="listado">Listado</TabsTrigger>
-          <TabsTrigger value="nuevo">{editing ? "Editar presupuesto" : "Nuevo presupuesto"}</TabsTrigger>
+          <TabsTrigger value="nuevo">{duplicating ? "Duplicar presupuesto" : editing ? "Editar presupuesto" : "Nuevo presupuesto"}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="listado" className="mt-4">
@@ -223,6 +258,12 @@ function Page() {
                       </TableCell>
                       <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex justify-end gap-1">
+                          <Button size="icon" variant="ghost" title="Duplicar presupuesto" aria-label="Duplicar presupuesto" onClick={() => openDuplicate(p)}>
+                            <Copy className="h-4 w-4" />
+                          </Button>
+                          <Button size="icon" variant="ghost" title="Descargar PDF" aria-label="Descargar PDF" disabled={downloading} onClick={() => download(p)}>
+                            <FileDown className="h-4 w-4" />
+                          </Button>
                           <Button size="icon" variant="ghost" title="Ver" onClick={() => openPreview(p)}>
                             <Eye className="h-4 w-4" />
                           </Button>
@@ -272,6 +313,23 @@ function Page() {
           </Card>
         </TabsContent>
 
+        <Dialog open={!!duplicateSource} onOpenChange={(o) => !o && setDuplicateSource(null)}>
+          <DialogContent>
+            <DialogHeader><DialogTitle>Duplicar presupuesto {duplicateSource?.numero}</DialogTitle></DialogHeader>
+            <p className="text-sm text-muted-foreground">Se copiarán los ítems, precios, descuentos y condiciones. El original no se modifica.</p>
+            <Label htmlFor="cliente-duplicado">Cliente del presupuesto duplicado</Label>
+            <Select value={duplicateClient} onValueChange={setDuplicateClient}>
+              <SelectTrigger id="cliente-duplicado"><SelectValue placeholder="Elegir cliente" /></SelectTrigger>
+              <SelectContent>{(clientes ?? []).map((c) => <SelectItem key={c.id} value={c.id}>{c.nombre}</SelectItem>)}</SelectContent>
+            </Select>
+            <p className="text-sm text-muted-foreground">Podrás modificar la copia y guardarla con un nuevo número. Usá «Guardar y descargar PDF» para enviarla.</p>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDuplicateSource(null)}>Cancelar</Button>
+              <Button disabled={!duplicateClient} onClick={prepareDuplicate}><Copy className="mr-2 h-4 w-4" />Preparar copia</Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
         <Dialog open={!!preview} onOpenChange={(o) => !o && setPreview(null)}>
           <DialogContent className="max-w-4xl">
             <DialogHeader>
@@ -280,6 +338,8 @@ function Page() {
             {preview && <iframe title="Vista previa" srcDoc={preview.html} className="h-[75vh] w-full rounded border bg-card" style={{ colorScheme: "light", backgroundColor: "white" }} />}
             <DialogFooter>
               <Button variant="outline" onClick={() => setPreview(null)}>Cerrar</Button>
+              {preview && <Button variant="outline" onClick={() => { const p = preview.p; setPreview(null); openDuplicate(p); }}><Copy className="mr-2 h-4 w-4" />Duplicar</Button>}
+              {preview && <Button variant="outline" disabled={downloading} onClick={() => download(preview.p)}><FileDown className="mr-2 h-4 w-4" />{downloading ? "Descargando..." : "Descargar PDF"}</Button>}
               {preview && (preview.p.estado !== "Facturado" || esAdmin) && (
                 <Button variant="outline" onClick={() => { const p = preview.p; setPreview(null); handleEdit(p); }}>
                   <Pencil className="mr-2 h-4 w-4" />Editar
@@ -296,13 +356,14 @@ function Page() {
 
         <TabsContent value="nuevo" className="mt-4">
           <PresupuestoForm
-            key={editing?.id ?? "new"}
+            key={`${duplicating ? "copy" : "edit"}-${editing?.id ?? "new"}-${duplicating ? editing?.cliente_id : ""}`}
             userId={user!.id}
             year={year}
             clientes={clientes ?? []}
             initial={editing}
+            duplicating={duplicating}
             lastNumero={lastNumero}
-            onSaved={() => { setEditing(null); setTab("listado"); qc.invalidateQueries({ queryKey: ["fema_presupuestos"] }); }}
+            onSaved={() => { setEditing(null); setDuplicating(false); setTab("listado"); qc.invalidateQueries({ queryKey: ["fema_presupuestos"] }); }}
           />
         </TabsContent>
       </Tabs>
@@ -313,10 +374,11 @@ function Page() {
 // ============ Form ============
 
 function PresupuestoForm({
-  userId, year, clientes, initial, lastNumero, onSaved,
+  userId, year, clientes, initial, duplicating, lastNumero, onSaved,
 }: {
   userId: string; year: number; clientes: Cliente[]; initial: Presupuesto | null;
   lastNumero: string | null; onSaved: () => void;
+  duplicating: boolean;
 }) {
   const today = new Date().toLocaleDateString("en-CA");
   const in7 = new Date(Date.now() + 7 * 86400_000).toISOString().split("T")[0];
@@ -337,6 +399,8 @@ function PresupuestoForm({
   const [consideraciones, setConsideraciones] = useState(initial?.consideraciones ?? "");
   const [items, setItems] = useState<Item[]>([]);
   const [saving, setSaving] = useState(false);
+  const [loadingItems, setLoadingItems] = useState(!!initial);
+  const [itemsError, setItemsError] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerFilter, setPickerFilter] = useState("");
   const [seleccion, setSeleccion] = useState<string[]>(() => {
@@ -379,15 +443,23 @@ function PresupuestoForm({
   }, [productos, pickerFilter]);
 
   useEffect(() => {
-    if (!initial) { setItems([]); return; }
+    let active = true;
+    if (!initial) { setItems([]); setLoadingItems(false); return; }
+    setLoadingItems(true);
     (async () => {
-      const { data } = await supabase.from("fema_presupuesto_items").select("*").eq("presupuesto_id", initial.id).order("orden");
-      setItems((data ?? []).map((d: any) => ({
+      const { data, error } = await supabase.from("fema_presupuesto_items").select("*").eq("presupuesto_id", initial.id).order("orden");
+      if (!active) return;
+      setLoadingItems(false);
+      setItemsError(!!error);
+      if (error) { toast.error("No se pudieron cargar los ítems. Volvé al listado e intentá otra vez."); return; }
+      const sourceItems = duplicating ? itemsPresupuestoDuplicado(data ?? []) : (data ?? []);
+      setItems(sourceItems.map((d: any) => ({
         id: d.id, codigo: d.codigo ?? "", descripcion: d.descripcion, cantidad: Number(d.cantidad),
         precio_unitario: Number(d.precio_unitario), alicuota_iva: Number(d.alicuota_iva), subtotal: Number(d.subtotal),
       })));
     })();
-  }, [initial]);
+    return () => { active = false; };
+  }, [initial, duplicating]);
 
   const onSelectCliente = (id: string) => {
     setClienteId(id);
@@ -421,7 +493,8 @@ function PresupuestoForm({
   const iva105 = items.filter((i) => Number(i.alicuota_iva) === 10.5).reduce((a, b) => a + b.subtotal, 0) * (1 - descuentoPct / 100) * 0.105;
   const total = neto + iva21 + iva105;
 
-  const save = async () => {
+  const save = async (downloadPdf = false) => {
+    if (saving || loadingItems || itemsError) return;
     if (!clienteNombre.trim()) { toast.error("Indicá el cliente"); return; }
     if (items.length === 0) { toast.error("Agregá al menos un ítem"); return; }
     setSaving(true);
@@ -440,8 +513,8 @@ function PresupuestoForm({
         ? "Tu sesión había expirado. Volvé a iniciar sesión e intentá guardar de nuevo."
         : m;
 
-    let presupuestoId = initial?.id;
-    if (initial) {
+    let presupuestoId = duplicating ? undefined : initial?.id;
+    if (initial && !duplicating) {
       const { error } = await conSesion(() =>
         supabase.from("fema_presupuestos").update(payload).eq("id", initial.id));
       if (error) { toast.error(mensajeError(error.message)); setSaving(false); return; }
@@ -466,6 +539,10 @@ function PresupuestoForm({
     }
 
     toast.success("Presupuesto guardado");
+    if (downloadPdf && presupuestoId) {
+      try { await descargarPresupuesto(presupuestoId); }
+      catch { toast.error("El presupuesto quedó guardado, pero no se pudo descargar. Usá Descargar PDF en el listado."); }
+    }
     setSaving(false);
     onSaved();
   };
@@ -693,8 +770,11 @@ function PresupuestoForm({
               </div>
             </CardContent>
           </Card>
-          <Button className="w-full" onClick={save} disabled={saving}>
+          <Button className="w-full" onClick={() => save()} disabled={saving || loadingItems || itemsError}>
             <FileText className="mr-1.5 h-4 w-4" /> {saving ? "Guardando..." : "Guardar presupuesto"}
+          </Button>
+          <Button className="w-full" variant="outline" onClick={() => save(true)} disabled={saving || loadingItems || itemsError}>
+            <FileDown className="mr-1.5 h-4 w-4" />{loadingItems ? "Cargando ítems..." : saving ? "Guardando..." : "Guardar y descargar PDF"}
           </Button>
           <Button className="w-full" variant="secondary" onClick={printPreview}>
             <Printer className="mr-1.5 h-4 w-4" /> Imprimir / PDF
@@ -813,6 +893,37 @@ function Row({ k, v }: { k: string; v: string }) {
 }
 
 // ============ Print existing record ============
+
+async function descargarPresupuesto(id: string) {
+  const [{ data: p, error: pError }, { data: its, error: itemsError }] = await Promise.all([
+    supabase.from("fema_presupuestos").select("*").eq("id", id).single(),
+    supabase.from("fema_presupuesto_items").select("*").eq("presupuesto_id", id).order("orden"),
+  ]);
+  if (pError || itemsError || !p) throw new Error("No se pudo cargar el presupuesto");
+  const frame = document.createElement("iframe");
+  frame.setAttribute("aria-hidden", "true");
+  frame.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;height:1123px;border:0";
+  frame.setAttribute("sandbox", "allow-same-origin");
+  try {
+    const ready = new Promise<void>((resolve) => { frame.onload = () => resolve(); });
+    frame.srcdoc = DOMPurify.sanitize(renderPrintHTML(p as Presupuesto, its ?? []), { WHOLE_DOCUMENT: true, ADD_TAGS: ["style", "meta", "title"] });
+    document.body.appendChild(frame);
+    await ready;
+    const doc = frame.contentDocument;
+    const root = doc?.querySelector<HTMLElement>(".fema-page");
+    if (!doc || !root) throw new Error("No se pudo preparar el PDF");
+    // html2pdf clones the root into the main document, not the iframe head.
+    // Keep document styles inside the cloned tree and leave room for A4 rounding.
+    const printStyle = doc.createElement("style");
+    printStyle.textContent = `${femaPrintCSS}\n.fema-page, .fema-content { min-height: 270mm; }`;
+    root.prepend(printStyle);
+    await Promise.all(Array.from(doc.images).map((image) => image.decode().catch(() => {})));
+    await doc.fonts.ready;
+    const html2pdf = (await import("html2pdf.js")).default;
+    const cliente = (p.cliente_nombre ?? "cliente").replace(/[^\p{L}\p{N}]+/gu, "_");
+    await html2pdf().set(femaPdfOptions(`Presupuesto_${p.numero ?? "nuevo"}_${cliente}.pdf`, ".fema-page", 12)).from(root).save();
+  } finally { frame.remove(); }
+}
 
 async function printPresupuesto(id: string) {
   const { data: p } = await supabase.from("fema_presupuestos").select("*").eq("id", id).single();

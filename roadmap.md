@@ -1,4 +1,5 @@
 # Tareas actuales
+- [x] Duplicar presupuesto con cliente elegido, copia editable y guardar/descargar PDF; pruebas de lógica y navegador con escrituras simuladas, original intacto.
 - [x] Acreditación desde factura, prorrateo por metros y retiro de columna/candado; pruebas reversibles y pantalla simulada.
 - [x] Formato e identidad en Planilla Bolsero — aplicado a tabla, selectores y guardado manual/OCR; 14 planillas normalizadas sin cambios financieros.
 - [ ] Identidad de tres planillas históricas (Walter Fagiano y Bartomo Giuliano) — espera aclaración del usuario; nombres del papel conservados.
