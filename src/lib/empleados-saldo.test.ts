@@ -4,6 +4,16 @@ const emp = { id: 'zarate', frecuencia_pago: 'Por jornal', importe_periodo: 5500
 const jornadas = ['2026-12-10', '2026-12-11'].map(fecha => ({ empleado_id: emp.id, fecha, horas: 8, referencia: 'Semana 07/12/2026', importe_jornada: 55000 }));
 const pago = (monto: number): PagoSaldo => ({ empleado_id: emp.id, fecha: '2026-12-12', monto, tipo_pago: 'pago', estado: 'pagado', periodo_desde: '2026-12-12', periodo_hasta: '2026-12-12' });
 describe('cuenta corriente confirmada', () => {
+  it('la corrección de Cejas conserva pagos y hectáreas y deja 3569,99 adeudados a FEMA', () => {
+    const cejas = { id: 'cejas', frecuencia_pago: 'Por jornal', importe_periodo: 55000, valor_hora: 0 };
+    const corregidas = Array.from({ length: 11 }, (_, i) => ({ empleado_id: cejas.id, fecha: `2026-11-${String(i + 1).padStart(2, '0')}`, horas: 8, referencia: 'Corrección de carga', importe_jornada: 55000 }));
+    const entregas = [300000, 300000, 100000, 300000, 200000, 200000].map(monto => ({ ...pago(monto), empleado_id: cejas.id }));
+    const ha = { empleado_id: cejas.id, fecha: '2026-12-14', importe: 791430.01, hectareas: 344.10, valor_ha: 2300, detalle: 'Liquidaciones conservadas', planilla_id: 'p-cejas', categoria: 'pasturas', origen_factura: true };
+    const lineas = extractoEmpleado(cejas, entregas, corregidas, [], [], [ha]);
+    expect(lineas.filter(l => l.comp === 'Asistencia').map(l => l.haber)).toEqual(Array(11).fill(55000));
+    expect(lineas.reduce((total, l) => total + l.debe, 0)).toBe(1400000);
+    expect(lineas.at(-1)?.saldo).toBe(-3569.99);
+  });
   it('un aumento no recalcula jornadas anteriores incluso si ya fueron pagadas', () => {
     const fijas = jornadas.map(j => ({ ...j, importe_jornada: 55000 }));
     expect(extractoEmpleado({ ...emp, importe_periodo: 65000 }, [pago(110000)], fijas, [], []).at(-1)?.saldo).toBe(0);

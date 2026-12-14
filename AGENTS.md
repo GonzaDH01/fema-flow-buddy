@@ -21,3 +21,4 @@
 
 - Attendance earnings use immutable importe_jornada snapshots and server-selected salary history by Argentine effective date; paid salary amounts/dates cannot be edited. Why: raises must never rewrite earned or paid history.
 - Salary changes require a fresh motivo_cambio_tarifa and append-only fema_empleado_tarifas_historial entries with old/new rates and authenticated actor; effective dates are server-owned. Why: traceability cannot depend on browser input.
+- Erroneous fixed attendance amounts may only be corrected through fema_corregir_jornal_carga, which checks an authenticated admin and mandatory reason and audits old/new rows atomically; the trigger permits its owner-scoped context but rejects ordinary edits. Why: fix input mistakes without weakening historical protection or editing payments.

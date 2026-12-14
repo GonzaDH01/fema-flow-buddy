@@ -239,6 +239,13 @@
       "when": 1797250157652,
       "tag": "0033_mantener_borrado_de_pagos_no_abonados",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797259886568,
+      "tag": "0034_correccion_autorizada_jornal_erroneo",
+      "breakpoints": true
     }
   ]
 }

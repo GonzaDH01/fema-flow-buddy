@@ -1,4 +1,5 @@
 # Tareas actuales
+- [x] Corregir las 11 jornadas de Juan Manuel Cejas a $55.000, registrar los importes anteriores y conservar pagos, hectáreas y caja; tarifa por hora normalizada a $0.
 - [x] Duplicar presupuesto con cliente elegido, copia editable y guardar/descargar PDF; pruebas de lógica y navegador con escrituras simuladas, original intacto.
 - [x] Acreditación desde factura, prorrateo por metros y retiro de columna/candado; pruebas reversibles y pantalla simulada.
 - [x] Formato e identidad en Planilla Bolsero — aplicado a tabla, selectores y guardado manual/OCR; 14 planillas normalizadas sin cambios financieros.
