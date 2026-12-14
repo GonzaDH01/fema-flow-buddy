@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CarnetsEmpleado } from "@/components/empleado-carnets";
+import { formatPesos, formatFecha } from "@/lib/format";
 import { tarifaHectarea } from "@/lib/empleados-tarifa-ha";
 
 const BUCKET = "empleados-doc";
@@ -252,6 +253,31 @@ export function FichaEmpleadoDialog({
     dni_dorso_path: empleado.dni_dorso_path ?? null,
     foto_path: empleado.foto_path ?? null,
   });
+  const [motivoTarifa, setMotivoTarifa] = useState("");
+  const cambioTarifa = Number(v.importe_periodo || 0) !== Number(empleado.importe_periodo ?? 0)
+    || Number(v.sueldo_bruto || 0) !== Number(empleado.sueldo_bruto ?? 0)
+    || Number(v.valor_hora || 0) !== Number(empleado.valor_hora ?? 0)
+    || v.frecuencia_pago !== (empleado.frecuencia_pago ?? "Semanal");
+  const { data: historial = [], error: errorHistorial } = useQuery({
+    queryKey: ["fema_tarifas_historial", empleado.id],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("fema_empleado_tarifas_historial")
+        .select("id,registrado_at,vigente_desde,user_id,motivo,anterior,nuevo")
+        .eq("empleado_id", empleado.id).order("registrado_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const { data: autores = [] } = useQuery({ queryKey: ["fema_tarifas_autores"], queryFn: async () => {
+    const { data, error } = await supabase.from("profiles").select("id,full_name,email");
+    if (error) throw error;
+    return data ?? [];
+  }});
+  const describirTarifa = (valor: unknown) => {
+    if (!valor || typeof valor !== "object" || Array.isArray(valor)) return "—";
+    const t = valor as Record<string, unknown>;
+    return `${String(t["frecuencia_pago"] ?? "—")} · Acordado ${formatPesos(Number(t["importe_periodo"] ?? 0))} · Sueldo ${formatPesos(Number(t["sueldo_bruto"] ?? 0))} · Hora ${formatPesos(Number(t["valor_hora"] ?? 0))}`;
+  };
   const [guardando, setGuardando] = useState(false);
   const set = (k: keyof typeof v, val: string) => setV((s) => ({ ...s, [k]: val }));
 
@@ -264,6 +290,10 @@ export function FichaEmpleadoDialog({
   };
 
   const guardar = async () => {
+    if (cambioTarifa && !motivoTarifa.trim()) {
+      toast.error("Indique el motivo del cambio en Forma de pago.");
+      return;
+    }
     if (!Number.isFinite(Number(v.valor_hectarea)) || Number(v.valor_hectarea) < 0) {
       toast.error('La tarifa por hectárea debe ser un importe válido y no negativo.');
       return;
@@ -272,6 +302,7 @@ export function FichaEmpleadoDialog({
     const { error } = await supabase
       .from("fema_empleados")
       .update({
+        ...(cambioTarifa ? { motivo_cambio_tarifa: motivoTarifa.trim() } : {}),
         nombre: v.nombre.trim() || empleado.nombre,
         telefono: v.telefono || null,
         email: v.email || null,
@@ -307,6 +338,9 @@ export function FichaEmpleadoDialog({
       return;
     }
     toast.success("Ficha actualizada");
+    qc.invalidateQueries({ queryKey: ["fema_tarifas_historial"] });
+    qc.invalidateQueries({ queryKey: ["fema_empleados_semanas"] });
+    qc.invalidateQueries({ queryKey: ["fema_horas"] });
     qc.invalidateQueries({ queryKey: ["fema_empleados"] });
     qc.invalidateQueries({ queryKey: ["fema_empleados_min"] });
     qc.invalidateQueries({ queryKey: ["fema_empleados_ha"] });
@@ -451,6 +485,14 @@ export function FichaEmpleadoDialog({
         </TabsContent>
 
         <TabsContent value="pago" className="mt-4 space-y-3">
+          <div className="rounded-md border p-3 space-y-2">
+            <p className="font-semibold">Cambios de sueldo y jornal</p>
+            <p className="text-sm text-muted-foreground">El nuevo valor rige desde el día en que guardás el cambio, según la fecha argentina. Las jornadas anteriores y los pagos abonados no se recalculan.</p>
+            {cambioTarifa && <div className="space-y-1.5">
+              <Label htmlFor="motivo-tarifa">Motivo del cambio (obligatorio)</Label>
+              <Textarea id="motivo-tarifa" value={motivoTarifa} onChange={e => setMotivoTarifa(e.target.value)} placeholder="Por qué se aumenta o modifica el valor" />
+            </div>}
+          </div>
           <div className="rounded-md border p-3 space-y-3">
             <p className="font-semibold">Tarifas por hectárea</p>
             <div className="grid gap-3 md:grid-cols-2">
@@ -497,8 +539,8 @@ export function FichaEmpleadoDialog({
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label>{etiquetaImporte(v.frecuencia_pago)}</Label>
-              <Input
+              <Label htmlFor="importe-acordado">{etiquetaImporte(v.frecuencia_pago)}</Label>
+              <Input id="importe-acordado"
                 type="number"
                 value={v.importe_periodo}
                 onChange={(e) => set("importe_periodo", e.target.value)}
@@ -526,6 +568,18 @@ export function FichaEmpleadoDialog({
               <Input value={v.alias_cbu} onChange={(e) => set("alias_cbu", e.target.value)} placeholder="alias.banco" />
             </div>
           </div>
+
+        <div className="mt-4 rounded-md border p-3 space-y-3">
+          <h4 className="font-semibold">Historial de sueldo y jornal</h4>
+          {errorHistorial && <p className="text-destructive">No se pudo cargar el historial.</p>}
+          {historial.map(h => <div key={h.id} className="border-b pb-2 text-sm space-y-1">
+            <p><strong>{h.vigente_desde === "0001-01-01" ? "Tarifa inicial" : `Vigente desde ${formatFecha(h.vigente_desde)}`}</strong></p>
+            <p>Anterior: {describirTarifa(h.anterior)}</p>
+            <p>Nuevo: {describirTarifa(h.nuevo)}</p>
+            <p>Motivo: {h.motivo}</p>
+            <p className="text-xs text-muted-foreground">Registrado: {new Date(h.registrado_at).toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })} · Usuario: {autores.find(a => a.id === h.user_id)?.email ?? autores.find(a => a.id === h.user_id)?.full_name ?? h.user_id ?? "Activación del historial"}</p>
+          </div>)}
+        </div>
         </TabsContent>
 
         <TabsContent value="trabajo" className="mt-4 space-y-3">

@@ -23,7 +23,7 @@ function useDatosSaldo() {
     return (data ?? []) as PagoSaldo[];
   }});
   const horas = useQuery({ queryKey: ["fema_horas", "saldo"], queryFn: async () => {
-    const { data, error } = await supabase.from("fema_horas_trabajadas").select("empleado_id,fecha,horas,referencia");
+    const { data, error } = await supabase.from("fema_horas_trabajadas").select("empleado_id,fecha,horas,referencia,importe_jornada");
     if (error) throw error;
     return (data ?? []) as JornadaSaldo[];
   }});

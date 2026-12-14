@@ -4,7 +4,7 @@ export type PagoSaldo = {
   periodo_desde: string | null; periodo_hasta: string | null;
   forma_pago?: string | null; tareas?: string | null;
 };
-export type JornadaSaldo = { empleado_id: string | null; fecha: string; horas: number | string; referencia: string | null };
+export type JornadaSaldo = { empleado_id: string | null; fecha: string; horas: number | string; referencia: string | null; importe_jornada?: number | string | null };
 export type EmpleadoSaldo = { id: string; frecuencia_pago?: string | null; importe_periodo?: number | null; sueldo_bruto?: number | null; valor_hora?: number | null };
 export type HectareasSaldo = { empleado_id: string | null; fecha: string | null; importe: number; hectareas: number; valor_ha: number; detalle: string | null; planilla_id: string | null; categoria: string | null; origen_factura?: boolean };
 export type LineaSaldo = { fecha: string; concepto: string; comp: string; estado: string; debe: number; haber: number; saldo: number };
@@ -27,11 +27,8 @@ export function extractoEmpleado(emp: EmpleadoSaldo, pagos: PagoSaldo[], jornada
       p.periodo_desde && p.periodo_hasta && j.fecha >= p.periodo_desde && j.fecha <= p.periodo_hasta);
     if (!cubierto && !dias.has(j.fecha)) dias.set(j.fecha, j);
   }
-  const f = (emp.frecuencia_pago ?? 'Mensual').toLowerCase();
-  const base = f.startsWith('semanal') ? 6 : f.startsWith('quincenal') ? 13 : f.includes('jornal') ? 1 : 26;
-  const importe = Number(emp.importe_periodo ?? 0) || Number(emp.sueldo_bruto ?? 0);
   for (const j of dias.values()) {
-    const haber = f.startsWith('por hora') || !importe ? Number(j.horas) * Number(emp.valor_hora ?? 0) : importe / base;
+    const haber = Number(j.importe_jornada ?? 0);
     lineas.push({ fecha: j.fecha, concepto: `Jornada trabajada${j.referencia ? ` · ${j.referencia}` : ''}`, comp: 'Asistencia', estado: 'Devengado', debe: 0, haber: redondear(haber) });
   }
   for (const c of cargos) lineas.push({ fecha: c.fecha, concepto: c.concepto, comp: 'Cargo', estado: '—', debe: Number(c.monto ?? 0), haber: 0 });

@@ -211,6 +211,34 @@
       "when": 1797183638863,
       "tag": "0029_reverificar_eventos_factura_ha",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1797249846029,
+      "tag": "0030_jornales_historicos_y_motivos",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797249944385,
+      "tag": "0031_proteger_historial_tarifas_y_conservar_importes",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797250034713,
+      "tag": "0032_orden_preciso_cambios_salariales",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797250157652,
+      "tag": "0033_mantener_borrado_de_pagos_no_abonados",
+      "breakpoints": true
     }
   ]
 }

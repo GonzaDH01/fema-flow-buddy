@@ -1033,10 +1033,10 @@ export function PagosEmpleadoTab() {
                       >
                         <Printer className="size-3" />
                       </Button>
-                      <Button size="icon" variant="outline" className="h-7 w-7" title="Editar pago" onClick={() => setEditar(r)}>
+                      <Button size="icon" variant="outline" className="h-7 w-7" title="Editar pago" aria-label="Editar pago" disabled={r.estado === "pagado"} onClick={() => setEditar(r)}>
                         <Pencil className="size-3" />
                       </Button>
-                      <Button size="icon" variant="outline" className="h-7 w-7 text-destructive" onClick={() => eliminar(r.id)}>
+                      <Button size="icon" variant="outline" className="h-7 w-7 text-destructive" aria-label="Eliminar pago" disabled={r.estado === "pagado"} onClick={() => eliminar(r.id)}>
                         <Trash2 className="size-3" />
                       </Button>
                     </div>

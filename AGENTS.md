@@ -18,3 +18,6 @@
 - Planilla identity and display formatting live in planilla-identidad.ts and apply to manual and OCR saves; persist catalog IDs without changing official catalog names. Why: short display names must never replace fiscal identities or invent employee matches.
 - Budget duplication uses presupuesto-duplicar.ts for client/lifecycle replacement and item identity stripping; duplicate mode always inserts a new budget, never updates the source. Why: reuse commercial terms without changing the original or its invoice.
 - Budget PDF downloads dynamically load html2pdf.js in event handlers and render sanitized print HTML in an isolated iframe. Why: retain the document design without SSR browser imports or leaking print styles into the app.
+
+- Attendance earnings use immutable importe_jornada snapshots and server-selected salary history by Argentine effective date; paid salary amounts/dates cannot be edited. Why: raises must never rewrite earned or paid history.
+- Salary changes require a fresh motivo_cambio_tarifa and append-only fema_empleado_tarifas_historial entries with old/new rates and authenticated actor; effective dates are server-owned. Why: traceability cannot depend on browser input.

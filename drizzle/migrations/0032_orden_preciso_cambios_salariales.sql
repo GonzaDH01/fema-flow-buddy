@@ -1,0 +1,1 @@
+ALTER TABLE public.fema_empleado_tarifas_historial ALTER COLUMN registrado_at SET DEFAULT clock_timestamp();

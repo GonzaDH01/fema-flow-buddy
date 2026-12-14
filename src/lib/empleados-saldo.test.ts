@@ -1,9 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { colorSaldo, extractoEmpleado, type PagoSaldo } from './empleados-saldo';
 const emp = { id: 'zarate', frecuencia_pago: 'Por jornal', importe_periodo: 55000 };
-const jornadas = ['2026-12-10', '2026-12-11'].map(fecha => ({ empleado_id: emp.id, fecha, horas: 8, referencia: 'Semana 07/12/2026' }));
+const jornadas = ['2026-12-10', '2026-12-11'].map(fecha => ({ empleado_id: emp.id, fecha, horas: 8, referencia: 'Semana 07/12/2026', importe_jornada: 55000 }));
 const pago = (monto: number): PagoSaldo => ({ empleado_id: emp.id, fecha: '2026-12-12', monto, tipo_pago: 'pago', estado: 'pagado', periodo_desde: '2026-12-12', periodo_hasta: '2026-12-12' });
 describe('cuenta corriente confirmada', () => {
+  it('un aumento no recalcula jornadas anteriores incluso si ya fueron pagadas', () => {
+    const fijas = jornadas.map(j => ({ ...j, importe_jornada: 55000 }));
+    expect(extractoEmpleado({ ...emp, importe_periodo: 65000 }, [pago(110000)], fijas, [], []).at(-1)?.saldo).toBe(0);
+  });
+  it('el aumento rige desde el día del cambio, conservando el importe de los días anteriores', () => {
+    const fijas = [{ ...jornadas[0]!, importe_jornada: 55000 }, { ...jornadas[1]!, fecha: '2026-12-14', importe_jornada: 65000 }];
+    const lineas = extractoEmpleado({ ...emp, importe_periodo: 90000 }, [], fijas, [], []);
+    expect(lineas.map(l => l.haber)).toEqual([55000, 65000]);
+    expect(lineas.at(-1)?.saldo).toBe(120000);
+  });
+  it('un importe histórico de cero no se reemplaza por la tarifa actual', () => {
+    expect(extractoEmpleado(emp, [], [{ ...jornadas[0]!, importe_jornada: 0 }], [], [])[0]?.haber).toBe(0);
+  });
   it('la factura genera un haber identificado sin pago y conserva su fecha', () => {
     const h = { empleado_id: emp.id, fecha: '2026-12-13', importe: 71467.10, hectareas: 31.072650, valor_ha: 2300, detalle: 'Factura 20', planilla_id: 'p1', categoria: 'pasturas', origen_factura: true };
     const linea = extractoEmpleado(emp, [], [], [], [], [h])[0];

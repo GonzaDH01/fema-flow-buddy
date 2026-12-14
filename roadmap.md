@@ -12,3 +12,6 @@
 - [x] Liquidar hectáreas confirmadas por planilla con importe histórico fijo en ambas solapas de Empleados; comprobación simulada sin movimientos reales.
 - [ ] Autorización automática por mail — pendiente de definir destinatario y circuito; no enviar correos en esta etapa.
 - [ ] Saldo inicial por empleado, bonos y seguimiento de cheques — pendientes de definición previa.
+
+- [x] Jornales fijos, vigencia por fecha argentina e historial con motivo obligatorio; pagos abonados protegidos, pruebas reversibles y navegador sin escrituras reales.
+- [x] Conservar todos los importes abonados; fijar jornadas existentes al valor mostrado, sin reconstruir tarifas anteriores ni modificar pagos.

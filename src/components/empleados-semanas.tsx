@@ -54,7 +54,7 @@ export function modalidadDe(e: EmpleadoPago, tramo: string) {
 
 type HoraRow = {
   id: string; empleado_id: string | null; fecha: string; horas: number;
-  referencia: string | null; tarea: string | null;
+  referencia: string | null; tarea: string | null; importe_jornada: number | null;
 };
 
 function iso(d: Date) {
@@ -116,7 +116,7 @@ export function SemanasTrabajadasTab() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("fema_horas_trabajadas")
-        .select("id,empleado_id,fecha,horas,referencia,tarea")
+        .select("id,empleado_id,fecha,horas,referencia,tarea,importe_jornada")
         .gte("fecha", semana)
         .lte("fecha", finSemana);
       if (error) throw error;
@@ -142,10 +142,12 @@ export function SemanasTrabajadasTab() {
   const toggle = (empId: string, fecha: string, val: boolean) =>
     setDraft((s) => ({ ...s, [empId]: { ...(s[empId] ?? {}), [fecha]: val } }));
 
+  const jornadaFija = (empId: string, fecha: string) => (registros ?? []).some(r => r.empleado_id === empId && r.fecha === fecha && r.importe_jornada != null);
+
   const marcarSemana = (empId: string, val: boolean) =>
     setDraft((s) => ({
       ...s,
-      [empId]: Object.fromEntries(dias.slice(0, val ? 6 : 7).map((f) => [f, val])),
+      [empId]: Object.fromEntries(dias.slice(0, val ? 6 : 7).filter(f => !jornadaFija(empId, f)).map((f) => [f, val])),
     }));
 
   const diasDe = (empId: string) => dias.filter((f) => marcado(empId, f)).length;
@@ -252,7 +254,7 @@ export function SemanasTrabajadasTab() {
                   {dias.map((f) => (
                     <TableCell key={f} className="w-14 min-w-14 text-center align-middle">
                       <div className="flex justify-center">
-                        <Checkbox aria-label={`${e.nombre} · ${formatFecha(f)}`} checked={marcado(e.id, f)} onCheckedChange={(v) => toggle(e.id, f, Boolean(v))} />
+                        <Checkbox aria-label={`${e.nombre} · ${formatFecha(f)}`} checked={marcado(e.id, f)} disabled={jornadaFija(e.id, f)} onCheckedChange={(v) => toggle(e.id, f, Boolean(v))} />
                       </div>
                     </TableCell>
                   ))}
@@ -284,9 +286,8 @@ export function SemanasTrabajadasTab() {
         </div>
       </div>
       <p className="text-xs text-muted-foreground">
-        Este calendario queda como información del período: se completa solo al liquidar en «Liquidar pago» y también podés
-        ajustarlo a mano. Los importes se calculan en «Liquidar pago», donde se marcan las faltas y se descuentan del importe
-        acordado.
+        Guardar semana acredita las jornadas en Cuenta Corriente con la tarifa vigente en cada fecha. Las jornadas guardadas
+        conservan su importe y no se pueden borrar ni recalcular con aumentos posteriores.
       </p>
     </div>
   );

@@ -16,10 +16,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { type EmpleadoPago, importePorDias, modalidadDe, DIAS_BASE } from "@/components/empleados-semanas";
+import { type EmpleadoPago, modalidadDe, DIAS_BASE } from "@/components/empleados-semanas";
 import { ExtraDialog, MODALIDAD_EXTRA } from "@/components/empleados-extra";
 
-type HoraRow = { empleado_id: string | null; fecha: string; horas: number };
+type HoraRow = { empleado_id: string | null; fecha: string; horas: number; importe_jornada: number | null };
 type PagoRow = { empleado_id: string | null; periodo_desde: string | null; periodo_hasta: string | null };
 type ExtraRow = { id: string; empleado_id: string | null; fecha: string; monto: number; tareas: string | null };
 
@@ -112,7 +112,7 @@ export function CuponesPagoTab() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("fema_horas_trabajadas")
-        .select("empleado_id,fecha,horas")
+        .select("empleado_id,fecha,horas,importe_jornada")
         .gte("fecha", desde)
         .lte("fecha", hasta);
       if (error) throw error;
@@ -160,7 +160,7 @@ export function CuponesPagoTab() {
       const dias = new Set(regs.map((h) => h.fecha)).size;
       const hs = regs.reduce((s, h) => s + Number(h.horas || 0), 0);
       const ext = (extras ?? []).filter((x) => x.empleado_id === e.id);
-      const jornadas = importePorDias(e, dias, hs);
+      const jornadas = regs.reduce((s, h) => s + Number(h.importe_jornada ?? 0), 0);
       const montoExtras = ext.reduce((s, x) => s + Number(x.monto || 0), 0);
       return {
         emp: e, dias, horas: hs, jornadas, extras: ext, montoExtras,

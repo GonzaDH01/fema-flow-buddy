@@ -1474,6 +1474,48 @@ export type Database = {
           },
         ]
       }
+      fema_empleado_tarifas_historial: {
+        Row: {
+          anterior: Json | null
+          empleado_id: string
+          id: string
+          motivo: string
+          nuevo: NonNullable<Json>
+          registrado_at: string
+          user_id: string | null
+          vigente_desde: string
+        }
+        ComputedFields: never
+        Insert: {
+          anterior?: Json | null
+          empleado_id: string
+          id?: string
+          motivo: string
+          nuevo: NonNullable<Json>
+          registrado_at?: string
+          user_id?: string | null
+          vigente_desde?: string
+        }
+        Update: {
+          anterior?: Json | null
+          empleado_id?: string
+          id?: string
+          motivo?: string
+          nuevo?: NonNullable<Json>
+          registrado_at?: string
+          user_id?: string | null
+          vigente_desde?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fema_empleado_tarifas_historial_empleado_id_fkey"
+            columns: ["empleado_id"]
+            isOneToOne: false
+            referencedRelation: "fema_empleados"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       fema_empleados: {
         Row: {
           activo: boolean | null
@@ -1498,6 +1540,7 @@ export type Database = {
           id: string
           importe_periodo: number
           maquinaria: string | null
+          motivo_cambio_tarifa: string | null
           nombre: string
           obra_social: string | null
           observaciones: string | null
@@ -1535,6 +1578,7 @@ export type Database = {
           id?: string
           importe_periodo?: number
           maquinaria?: string | null
+          motivo_cambio_tarifa?: string | null
           nombre: string
           obra_social?: string | null
           observaciones?: string | null
@@ -1571,6 +1615,7 @@ export type Database = {
           id?: string
           importe_periodo?: number
           maquinaria?: string | null
+          motivo_cambio_tarifa?: string | null
           nombre?: string
           obra_social?: string | null
           observaciones?: string | null
@@ -2016,10 +2061,12 @@ export type Database = {
           fecha: string
           horas: number
           id: string
+          importe_jornada: number | null
           mes: number | null
           observaciones: string | null
           referencia: string | null
           tarea: string | null
+          tarifa_aplicada: Json | null
           user_id: string
         }
         ComputedFields: never
@@ -2030,10 +2077,12 @@ export type Database = {
           fecha: string
           horas?: number
           id?: string
+          importe_jornada?: number | null
           mes?: number | null
           observaciones?: string | null
           referencia?: string | null
           tarea?: string | null
+          tarifa_aplicada?: Json | null
           user_id: string
         }
         Update: {
@@ -2043,10 +2092,12 @@ export type Database = {
           fecha?: string
           horas?: number
           id?: string
+          importe_jornada?: number | null
           mes?: number | null
           observaciones?: string | null
           referencia?: string | null
           tarea?: string | null
+          tarifa_aplicada?: Json | null
           user_id?: string
         }
         Relationships: [
@@ -4339,6 +4390,10 @@ export type Database = {
           _nuevo_estado: string
         }
         Returns: Json
+      }
+      fema_importe_jornada: {
+        Args: { _horas: number; _tarifa: Json }
+        Returns: number
       }
       fema_liquidar_ha_planilla: {
         Args: {
