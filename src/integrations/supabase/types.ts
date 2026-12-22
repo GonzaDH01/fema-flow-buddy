@@ -4351,6 +4351,10 @@ export type Database = {
     Functions: {
       fema_acceso_finanzas: { Args: { _uid: string }; Returns: boolean }
       fema_acceso_tesoreria: { Args: { _uid: string }; Returns: boolean }
+      fema_corregir_clasificacion_palacios: {
+        Args: { _detalle: string; _motivo: string; _pago: string }
+        Returns: undefined
+      }
       fema_corregir_jornal_carga: {
         Args: { _jornada: string; _jornal: number; _motivo: string }
         Returns: Json

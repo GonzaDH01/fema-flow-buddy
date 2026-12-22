@@ -4,6 +4,23 @@ const emp = { id: 'zarate', frecuencia_pago: 'Por jornal', importe_periodo: 5500
 const jornadas = ['2026-12-10', '2026-12-11'].map(fecha => ({ empleado_id: emp.id, fecha, horas: 8, referencia: 'Semana 07/12/2026', importe_jornada: 55000 }));
 const pago = (monto: number): PagoSaldo => ({ empleado_id: emp.id, fecha: '2026-12-12', monto, tipo_pago: 'pago', estado: 'pagado', periodo_desde: '2026-12-12', periodo_hasta: '2026-12-12' });
 describe('cuenta corriente confirmada', () => {
+  it('alquiler de Iván resta del sueldo sin sumar un haber adicional', () => {
+    const alquiler = { ...pago(390000), tareas: 'Alquiler octubre — pago a cuenta del sueldo de Iván' };
+    const lineas = extractoEmpleado(emp, [alquiler], [], [], []);
+    expect(lineas[0]?.haber).toBe(0);
+    expect(lineas.at(-1)?.saldo).toBe(-390000);
+  });
+  it('EPE por débito resta del sueldo de Iván como pago diferenciado', () => {
+    const epe = { ...pago(260797.36), forma_pago: 'Débito', tareas: 'EPE — débito a cuenta del sueldo de Iván' };
+    const lineas = extractoEmpleado(emp, [epe], [], [], []);
+    expect(lineas[0]?.comp).toBe('Débito');
+    expect(lineas[0]?.haber).toBe(0);
+    expect(lineas.at(-1)?.saldo).toBe(-260797.36);
+  });
+  it('sueldos de Iván transferidos a Claudio restan una vez cada uno', () => {
+    const entregas = [63000, 250000, 750000, 550000, 550000].map(pago);
+    expect(extractoEmpleado(emp, entregas, [], [], []).at(-1)?.saldo).toBe(-2163000);
+  });
   it('la corrección de Cejas conserva pagos y hectáreas y deja 3569,99 adeudados a FEMA', () => {
     const cejas = { id: 'cejas', frecuencia_pago: 'Por jornal', importe_periodo: 55000, valor_hora: 0 };
     const corregidas = Array.from({ length: 11 }, (_, i) => ({ empleado_id: cejas.id, fecha: `2026-11-${String(i + 1).padStart(2, '0')}`, horas: 8, referencia: 'Corrección de carga', importe_jornada: 55000 }));
