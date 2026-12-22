@@ -16,3 +16,5 @@
 
 - [x] Jornales fijos, vigencia por fecha argentina e historial con motivo obligatorio; pagos abonados protegidos, pruebas reversibles y navegador sin escrituras reales.
 - [x] Conservar todos los importes abonados; fijar jornadas existentes al valor mostrado, sin reconstruir tarifas anteriores ni modificar pagos.
+
+- [x] Conciliar e-cheqs de facturas 23 y 24 y certificado privado de retención por $545.854,12; verificado saldo $2.000.000 en rojo en el plan y cobro del 22/12 sin cambios de caja. Factura 24 conserva diferencia de redondeo de $0,10, sin ajuste no autorizado.
